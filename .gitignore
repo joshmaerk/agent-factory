@@ -1,0 +1,16 @@
+# Merge with existing project ignores; do not remove existing rules.
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+.token_cache*
+.dataverse/
+__pycache__/
+*.py[cod]
+.venv/
+**/dist/
+**/bin/
+**/obj/
