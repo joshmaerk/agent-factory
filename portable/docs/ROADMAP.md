@@ -35,3 +35,6 @@ Six text-extraction formats, private Qdrant, lexical or optional local Ollama ve
 
 ### V0.8 increment
 Role-specific chat model routing, configurable embedding and web search backends, manual web research, reusable quality suites, comparative results and advisory judge. Native OpenAI web search with selectable SEARCH_MODEL added. Remaining: other native search-model APIs, query rewrite/rerank, per-factory-phase routing, semantic RAG evaluation, golden task execution, mandatory release gates, global cost accounting and real provider validation.
+
+### V0.9 increment
+Evidence-bound release gate for agent/skill packages, exact regression evidence, immutable review snapshot, local staging and GitHub Copilot handoff. Remaining: scoped GitHub App draft-PR integration, isolated executable-code sandbox, automated benchmarks, signed releases, runtime promotion/rollback, production hardening and real model validation.

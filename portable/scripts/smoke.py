@@ -157,3 +157,36 @@ if any(p["id"]=="ci-demo" for p in api("models")):
         print("PASS: role defaults, web search snapshot, independent quality profile")
     finally:
         api("routing","POST",{"routes":routes})
+
+# Exact agent/skill evidence and independent release review.
+import pathlib
+reg=api("jobs","POST",{"title":"CI release regression","requirement":"Synthetic","agent_id":agent["id"],"data_class":"SYNTHETIC"})
+rd=wait(reg)
+api("jobs/"+reg["id"]+"/review","POST",{"decision":"approve","digest":rd["digest"],"note":"CI regression approved"})
+suite=api("quality/suites","POST",{"name":"Release gate","criteria":[{"operator":"contains","text":"DEMO"}]})
+ev=api("quality/runs","POST",{"suite_id":suite["id"],"job_id":reg["id"],"use_judge":False})
+release=api("engineering/releases","POST",{"agent_id":agent["id"],"evidence_id":ev["id"],"skill_ids":[],"change_summary":"CI engineering release","data_class":"SYNTHETIC"})
+try:
+    api("engineering/releases/"+release["id"]+"/package")
+    raise AssertionError("Unapproved release exported")
+except urllib.error.HTTPError as ex: assert ex.code==409
+api("engineering/releases/"+release["id"]+"/review","POST",{"decision":"approve","digest":release["digest"],"note":"CI release approved"})
+package=api("engineering/releases/"+release["id"]+"/package")
+assert package["snapshot"]["agent"]["id"]==agent["id"] and package["sha256"]==release["digest"]
+# Validate and stage in a temporary fake checkout; never write generated assets to repository.
+import importlib.util
+import tempfile
+with tempfile.TemporaryDirectory() as directory:
+    root=pathlib.Path(directory);(root/".git").mkdir();(root/"portable").mkdir()
+    (root/"portable"/"README.md").write_text("fixture")
+    p=root/"package.json";p.write_text(json.dumps(package),encoding="utf-8")
+    spec=importlib.util.spec_from_file_location("stage",pathlib.Path(__file__).with_name("stage-engineering-package.py"))
+    stage=importlib.util.module_from_spec(spec);spec.loader.exec_module(stage)
+    out=stage.stage(p,root)
+    assert (out/"HANDOFF.md").is_file() and (out/"release.json").is_file()
+    package["snapshot"]["change_summary"]="tampered"
+    p.write_text(json.dumps(package),encoding="utf-8")
+    try:
+        stage.read_package(p);raise AssertionError("Tampered package accepted")
+    except ValueError: pass
+print("PASS: exact release evidence, approval gate, export and safe staging")

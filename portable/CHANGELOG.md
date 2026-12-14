@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 — evidence-bound engineering releases
+- Exact agent and skill revision evidence, human-approved regression job, deterministic quality gate, immutable release snapshot and separate human release approval.
+- Instruction diff, Engineering workspace, JSON export and local hash-checked staging for GitHub Copilot handoff. No automatic commits or executable package content.
+
 ## 0.8.0 — model routing and quality center
 - Persisted role defaults for factory, agent, RAG, search synthesis and evaluator; explicit override and model fingerprint binding.
 - Configurable compatible embedding API, Brave/SearXNG and native OpenAI web search, source snapshots and manual synthesis.

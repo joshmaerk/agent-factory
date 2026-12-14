@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 0.8
+# Portable Agent Factory — MVP 0.9
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -79,6 +79,16 @@ Embedding mode can be lexical, ollama, or openai-compatible. For the latter set 
 Web Search is disabled by default. SEARCH_PROVIDER=brave uses SEARCH_API_KEY; SEARCH_PROVIDER=searxng uses SEARCH_BASE_URL (trusted HTTPS or host.docker.internal HTTP; JSON format enabled); SEARCH_PROVIDER=mock is synthetic only. One explicit user query yields up to five normalized snippets/URLs, persisted locally. No page fetching, search model autonomous calls or external tool permission bypass. An approved agent can synthesize the snapshot using the separately assigned Search model (or an explicit override); real model source IDs are checked, snippets are unverified, not full-page evidence. Search calls and embedding requests are separate from model budgets and not included in token/cost monitoring. No automatic fallback. Search provider credentials are API-side only. For native model-powered web search set SEARCH_PROVIDER=openai-web, SEARCH_MODEL to a supported OpenAI Responses model and SEARCH_API_KEY. Uses fixed OpenAI endpoint, one Responses request with max_tool_calls=2, web_search only, store=false; requires actual search and URL annotations. Stored snippets in this mode are explicitly labeled model-generated cited context, not original quotes. Source links are clickable. No live credentials tested. Perplexity and other native search adapters and automatic workflow search remain future work.
 
 Quality Center creates immutable-by-ID reusable literal test suites and optional rubrics; evaluate completed agent jobs, compare results across versions/models, and check citation ID validity on RAG/web outputs. Optional independent advisory LLM judge uses Evaluation model, one reserved attempt, no automatic retry. Mock judges return no numeric score. Real judges cannot evaluate mock or source-bearing jobs in this increment. Scores are advisory, not ground-truth, semantic RAG evaluation or enforced release gates. No automatic agent promotion, benchmark execution orchestration or true golden dataset expected-answer comparisons yet. All tests are public/synthetic fixtures.
+
+## V0.9 engineering release gate
+Engineering workspace packages existing approved agent revisions and their exact tested skill revisions. Run a standalone agent job with the desired skills, review/approve it, evaluate it with a reusable quality suite, then create a release candidate. The server requires matching agent identity, approved test job, all deterministic checks passed, matching output digest and identical skill IDs. Source-bearing jobs are excluded. Review the instruction diff and package snapshot, then separately approve or reject the release. Approval permits text export only; it does not change runtime permissions or deploy code. Mock packages must be synthetic and never establish real-model quality. Older approved revisions can be packaged for manual rollback; no runtime rollback is performed.
+
+Download the approved JSON. Locally, in the Git checkout:
+
+    python portable/scripts/stage-engineering-package.py release.json --check-only
+    python portable/scripts/stage-engineering-package.py release.json --repo-root .
+
+The script validates structure, snapshot digest and skill hashes, creates a new portable/engineering-assets/<release-id>/ directory, and never executes package content, calls Git or uploads files. The digest is an integrity check, not a cryptographic signature or proof of human identity. Review the files for secrets and private information before committing, especially in public repos. Open a separate branch and draft PR manually; use the generated HANDOFF.md with GitHub Copilot and repo instructions. No automatic code generation/execution, GitHub token storage, PR creation or production deployment in the app. Repository CI remains the code test sandbox; no untrusted shell execution inside the runtime.
 
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`
