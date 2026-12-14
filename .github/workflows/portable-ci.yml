@@ -26,6 +26,7 @@ jobs:
           echo "FACTORY_PROVIDER=mock" >> "$GITHUB_ENV"
           echo "SEARCH_PROVIDER=mock" >> "$GITHUB_ENV"
           echo 'MODEL_PROFILES_JSON=[{"id":"ci-demo","mode":"mock"}]' >> "$GITHUB_ENV"
+          echo 'SEARCH_PROFILES_JSON=[{"id":"ci-search","provider":"mock"}]' >> "$GITHUB_ENV"
       - name: Build
         run: docker compose build
       - name: Unit tests

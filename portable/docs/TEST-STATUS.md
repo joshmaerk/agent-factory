@@ -34,3 +34,5 @@ Run 49359294232: build, unit tests, API smoke, Office RAG passed; new browser ch
 V0.8 final run 49359797986 passed all 61 tests, API/Office/browser smoke. V0.9 adds six release tests, integrated export and local staging smoke, and browser download. Await final CI. No live model or GitHub publication by runtime tested.
 
 Release review displays full skill text and deterministic evidence, not just revision identifiers. Browser/API verification pending latest commit.
+
+V0.9 final run 49362625401 passed all 67 tests and browser export. V1.0 RC1 adds six provider selection tests and API/browser checks; latest CI required. Live providers still untested.

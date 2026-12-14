@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 0.9
+# Portable Agent Factory — MVP 1.0 RC1
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -89,6 +89,16 @@ Download the approved JSON. Locally, in the Git checkout:
     python portable/scripts/stage-engineering-package.py release.json --repo-root .
 
 The script validates structure, snapshot digest and skill hashes, creates a new portable/engineering-assets/<release-id>/ directory, and never executes package content, calls Git or uploads files. The digest is an integrity check, not a cryptographic signature or proof of human identity. Review the files for secrets and private information before committing, especially in public repos. Open a separate branch and draft PR manually; use the generated HANDOFF.md with GitHub Copilot and repo instructions. No automatic code generation/execution, GitHub token storage, PR creation or production deployment in the app. Repository CI remains the code test sandbox; no untrusted shell execution inside the runtime.
+
+## V1.0 RC1 selectable provider profiles
+The Model Routing screen now independently selects the five chat roles, an embedding profile and a web search profile. Existing .env values remain the default profile; built-in offline profiles use lexical embeddings or disable web search. Additional locally allowlisted profiles:
+
+    EMBEDDING_PROFILES_JSON='[{"id":"local","mode":"ollama","model":"YOUR_EMBEDDING_MODEL"},{"id":"cloud","mode":"openai-compatible","model":"YOUR_EMBEDDING_MODEL","base_url":"https://example.com/v1","key_required":true}]'
+    EMBEDDING_PROFILE_KEYS_JSON='{"cloud":"REPLACE_LOCALLY"}'
+    SEARCH_PROFILES_JSON='[{"id":"native","provider":"openai-web","model":"YOUR_SEARCH_MODEL","key_required":true},{"id":"local-search","provider":"searxng","base_url":"http://host.docker.internal:8081"}]'
+    SEARCH_PROFILE_KEYS_JSON='{"native":"REPLACE_LOCALLY"}'
+
+Never commit actual credentials. Endpoint and secret creation is still a local administrator operation, not a browser action. API receives search/embedding keys; chat keys remain worker-side. Save selections in the UI; no container restart for switching existing profiles. Explicit selections are pinned to metadata fingerprints and fail closed if the profile changes or disappears. Re-select explicitly after administrator changes. New searches store provider profile and fingerprint; RAG uses a single selected index for each operation. Existing document vectors remain in their original embedding collection; switch back or reimport to use another model. A compatible endpoint/model identifier is not proof of actual model identity; no automatic semantic migration or live-provider verification.
 
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`

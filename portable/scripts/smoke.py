@@ -190,3 +190,19 @@ with tempfile.TemporaryDirectory() as directory:
         stage.read_package(p);raise AssertionError("Tampered package accepted")
     except ValueError: pass
 print("PASS: exact release evidence, approval gate, export and safe staging")
+
+options=api("provider-profiles")
+if any(p["id"]=="ci-search" for p in options["search"]["profiles"]):
+    api("provider-profiles","POST",{"selections":{"embedding":"offline","search":"ci-search"}})
+    try:
+        assert api("routing")["embedding"]["identity"]=="lexical-hash-v1-384"
+        sr=api("web-search","POST",{"query":"Profile selection fixture","data_class":"SYNTHETIC"})
+        assert sr["provider_profile"]=="ci-search" and sr["provider"]=="mock"
+        try:
+            api("provider-profiles","POST",{"selections":{"embedding":"default","search":"not-configured"}})
+            raise AssertionError("Unknown provider accepted")
+        except urllib.error.HTTPError as ex: assert ex.code==404
+        assert api("provider-profiles")["embedding"]["selected"]=="offline"
+    finally:
+        api("provider-profiles","POST",{"selections":{"embedding":"default","search":"default"}})
+    print("PASS: persisted embedding/search selection, profile snapshot and atomic rejection")
