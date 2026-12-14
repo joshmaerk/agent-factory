@@ -240,3 +240,16 @@ try:
     raise AssertionError("Downstream agent without grant accepted")
 except urllib.error.HTTPError as ex: assert ex.code==409
 print("PASS: downstream workflow document permission enforced")
+
+auto={"agent_id":agent["id"],"model_profile":"default","instruction":"Research","call_budget":1}
+tpl=api("workflow-templates","POST",{"name":"CI auto handoff","stages":[{**auto,"auto_checks":[{"operator":"contains","text":"DEMO"}]},auto]})
+wr=api("workflow-runs","POST",{"template_id":tpl["id"],"objective":"Synthetic","data_class":"SYNTHETIC"})
+wd,step=wait_step(wr["id"],1)
+assert wd["steps"][0]["status"]=="approved" and wd["steps"][0]["review_note"].startswith("AUTO:")
+api("jobs/"+step["job_id"]+"/review","POST",{"decision":"approve","digest":step["approval_digest"],"note":"CI final approval"})
+s=api("workflow-schedules","POST",{"template_id":tpl["id"],"objective":"Synthetic scheduled research","data_class":"SYNTHETIC","interval_minutes":15,"max_runs":2,"search_query":"Synthetic"})
+assert not s["enabled"]
+api("workflow-schedules/"+s["id"]+"/enabled","POST",{"enabled":True})
+assert next(x for x in api("workflow-schedules") if x["id"]==s["id"])["enabled"]
+api("workflow-schedules/"+s["id"]+"/enabled","POST",{"enabled":False})
+print("PASS: automatic intermediate handoff, final human approval and schedule API")

@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 1.0 RC2
+# Portable Agent Factory — MVP 1.0 RC3
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -123,6 +123,11 @@ Run from portable: python scripts/deploy.py init (new installation only), then p
 At explicit workflow start optionally select documents granted to every stage and a web query. A single RAG retrieval (up to five chunks) and a single configured search request are stored as shared evidence, reused by all stages. Source IDs remain stable. Document grants are checked before retrieval, again before run creation, before each child job and at worker claim. Mock web results cannot enter live workflows. No background research, dynamic tool execution, per-stage research or scheduled workflows yet. External provider requests are outside chat call budgets. Evidence snapshots remain in history even after grant revocation.
 
 Separate Portable Security Audit CI checks Python dependencies (pip-audit), npm dependencies (npm audit), and high/critical container vulnerabilities (Trivy image archives). Security findings or scanner errors fail the scan job; reports are downloadable in Actions, not a proof of safety. Dependencies are resolved at scan/build time until committed lockfiles are introduced. No production credentials are used. Image tags are not yet immutable digest pins. PostgreSQL remains design-only: see docs/POSTGRESQL-MIGRATION.md and scripts/migration-assessment.py for the read-only inventory.
+
+## V1.0 RC3 workflow scheduling and optional intermediate handoff rules
+In Workflows create a recurring plan using an immutable workflow template, objective, optional shared documents and web query. The plan is disabled initially; explicitly activate it. Intervals 15–10080 minutes from activation (not calendar/cron times), 1–100 reserved start attempts, one active run per plan, no catch-up of missed intervals. The worker reserves each occurrence before any research request; an interrupted or failed preparation pauses the plan, never automatically retries. Disabling prevents a new workflow from being committed but cannot recall in-flight provider requests. Search/embedding selections are pinned at schedule creation and must still match active selections at execution; configuration changes pause the plan. All document grants are rechecked. The shared evidence and final approval behavior are unchanged. Existing schedules may resume when the worker restarts; pause them before upgrades if undesired. Research keys are now supplied to the API and worker, not browsers; chat keys still worker-only. Search/embedding requests are not included in LLM call budgets.
+
+Intermediate stages may opt into 1–10 literal contains/not_contains rules in immutable template revisions. All rules must pass and output must have no blockers; otherwise human review remains required. Automatic handoff is labeled AUTO and recorded with the exact output digest. The final stage always requires human review. No automatic release approval, semantic truth test, tool execution, branching or delegation. Engineering release evidence must be standalone human-reviewed regression jobs, not workflow children. Literal checks can be gamed and should not be used as evidence of factual accuracy.
 
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-rc.3 — recurring workflows
+- Disabled-by-default interval plans, pinned provider selections, reserved research attempts, overlap prevention and no retry after interrupted preparation.
+- Optional intermediate literal handoff checks, final human approval, schedule UI and regression tests.
+
 ## 1.0.0-rc.2 — workflow research and operations
 - Shared permissioned RAG and web research snapshot at explicit workflow start, stable evidence across stages.
 - Local deployment helper, separate dependency/container audit CI and read-only SQLite migration inventory. PostgreSQL runtime not implemented.

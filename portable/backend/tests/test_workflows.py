@@ -92,3 +92,23 @@ class WorkflowTest(unittest.TestCase):
         r=self.start();j=self.first(r);tick(self.store,self.registry)
         self.assertEqual(w.advance(self.store,self.registry),0)
         self.assertIsNone(w.detail(self.store,r["id"])["steps"][1]["job_id"])
+
+    def test_auto_intermediate_and_manual_final(self):
+        stages=[{**self.stages[0],"auto_checks":[{"operator":"contains","text":"DEMO"}]},self.stages[1]]
+        t=w.create_template(self.store,self.registry,"Auto",stages)
+        r=w.start(self.store,self.registry,t["id"],"Synthetic","SYNTHETIC")
+        j=self.first(r);tick(self.store,self.registry)
+        self.assertEqual(w.advance(self.store,self.registry),1)
+        self.assertTrue(self.store.detail(j)["review_note"].startswith("AUTO:"))
+        j2=w.detail(self.store,r["id"])["steps"][1]["job_id"]
+        tick(self.store,self.registry)
+        self.assertEqual(w.advance(self.store,self.registry),0)
+        self.assertEqual(self.store.detail(j2)["status"],"review")
+    def test_failed_rule_requires_review(self):
+        t=w.create_template(self.store,self.registry,"Auto",[{**self.stages[0],"auto_checks":[{"operator":"not_contains","text":"DEMO"}]},self.stages[1]])
+        r=w.start(self.store,self.registry,t["id"],"Synthetic","SYNTHETIC");j=self.first(r);tick(self.store,self.registry)
+        self.assertEqual(w.advance(self.store,self.registry),0)
+        self.assertEqual(self.store.detail(j)["status"],"review")
+    def test_final_auto_denied(self):
+        with self.assertRaises(Conflict):
+            w.create_template(self.store,self.registry,"Auto",[self.stages[0],{**self.stages[1],"auto_checks":[{"operator":"contains","text":"DEMO"}]}])

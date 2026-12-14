@@ -50,3 +50,5 @@ Added local operations smoke: no configuration overwrite, private token file, qu
 RC2 initial workflow CI 49368803797 passed 76 tests, shared-source workflow, browser and cold recovery. First dependency audit 49369191235 reported 11 advisory records (including duplicates) for mcp 1.26.0; npm reported 0 vulnerabilities. Upgrade MCP to 1.30.0, listed as fixed for all reported advisory records, and rerun full SDK protocol and vulnerability scans. Not a security clearance.
 
 Container audit 49369327857 could not read docker-save archives (permission denied under cap-drop ALL). Grant read permissions on ephemeral synthetic archives only; no Docker socket or added capabilities. Actual container vulnerability results pending.
+
+RC2 final functional CI 49369801844 passed; dependency audit passed after MCP upgrade. Container audit 49369801715 reported 56 high backend findings, 33 frontend findings (5 critical), 167 Qdrant findings (7 critical); counts include duplicates and are not unique CVEs. RC3 adds eight workflow/scheduler unit tests, API/browser tests; current CI pending. Production release remains blocked by container findings.

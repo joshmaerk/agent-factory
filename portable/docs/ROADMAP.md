@@ -44,3 +44,6 @@ UI selection of allowlisted search/embedding profiles, offline dual-volume backu
 
 ### RC2
 Shared research on workflow start, local deployment helper, separate dependency and image audit, SQLite migration inventory. Remaining: PostgreSQL runtime/cutover, lockfiles, digest pinning, independent security review, workflow schedules and real provider/host validation.
+
+### RC3
+Recurring interval workflows with optional shared research and explicit deterministic intermediate gates. Remaining: calendar schedules, monetary budgets, PostgreSQL runtime, per-stage research, parallel DAGs, independent security review and container remediation.
