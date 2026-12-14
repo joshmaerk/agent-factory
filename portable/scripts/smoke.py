@@ -50,3 +50,18 @@ print("PASS: UI, health, auth, six phases, approval, registry and agent run")
 profiles=api("models")
 assert any(p["id"]=="default" and p["mode"]=="mock" for p in profiles)
 assert all("api_key" not in p and "base_url" not in p for p in profiles)
+
+if any(p["id"]=="ci-demo" for p in profiles):
+    job=api("jobs","POST",{"title":"CI named model","requirement":"Synthetic routing test","data_class":"SYNTHETIC","agent_id":agent["id"],"model_profile":"ci-demo"})
+    assert wait(job)["model_profile"]=="ci-demo"
+    plan=api("schedules","POST",{"title":"CI profile schedule","requirement":"Synthetic schedule","agent_id":agent["id"],"interval_minutes":15,"max_runs":2,"call_budget":1,"data_class":"SYNTHETIC","model_profile":"ci-demo"})
+    assert plan["model_profile"]=="ci-demo" and plan["enabled"]==0
+    assert api("schedules/"+plan["id"]+"/enabled","POST",{"enabled":True})["enabled"]==1
+    assert api("schedules/"+plan["id"]+"/enabled","POST",{"enabled":False})["enabled"]==0
+    try:
+        api("jobs","POST",{"title":"Unknown profile","requirement":"Synthetic","data_class":"SYNTHETIC","model_profile":"not-configured"})
+        raise AssertionError("Unknown model profile accepted")
+    except urllib.error.HTTPError as exc:
+        assert exc.code==404
+    assert any(u["model_profile"]=="ci-demo" for u in api("metrics")["usage"])
+    print("PASS: named model profile, schedule binding, metrics, unknown profile rejection")
