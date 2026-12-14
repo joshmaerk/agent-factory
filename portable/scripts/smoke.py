@@ -65,3 +65,25 @@ if any(p["id"]=="ci-demo" for p in profiles):
         assert exc.code==404
     assert any(u["model_profile"]=="ci-demo" for u in api("metrics")["usage"])
     print("PASS: named model profile, schedule binding, metrics, unknown profile rejection")
+
+tools=api("tools")
+assert any(t["id"]=="text-stats" for t in tools)
+assert all("token" not in t and "url" not in t for t in tools)
+try:
+    api("tool-calls","POST",{"agent_id":agent["id"],"tool_id":"text-stats","text":"one two","data_class":"SYNTHETIC"})
+    raise AssertionError("Ungrantable tool called")
+except urllib.error.HTTPError as e:
+    assert e.code==409
+api("tool-grants","POST",{"agent_id":agent["id"],"tool_id":"text-stats","enabled":True,"budget":2})
+call=api("tool-calls","POST",{"agent_id":agent["id"],"tool_id":"text-stats","text":"one two","data_class":"SYNTHETIC"})
+assert call["status"]=="review"
+api("tool-calls/"+call["id"]+"/review","POST",{"digest":call["digest"],"decision":"approve","note":"CI tool review"})
+for _ in range(30):
+    call=next(c for c in api("tool-calls") if c["id"]==call["id"])
+    if call["status"]=="done": break
+    assert call["status"] not in {"unknown","blocked"}
+    time.sleep(1)
+else: raise RuntimeError("Tool timeout")
+assert json.loads(call["result"])["words"]==2
+assert any(e["call_id"]==call["id"] and e["event"]=="completed" for e in api("tool-audit"))
+print("PASS: tool grant, approval, execution and audit")

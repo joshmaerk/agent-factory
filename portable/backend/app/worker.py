@@ -5,6 +5,7 @@ from .models import ModelRegistry, resolve_settings
 from .store import Store, Conflict
 from .provider import generate
 from .fleet import enqueue_due
+from . import tools_gateway as gateway
 
 def tick(store, settings):
     enqueue_due(store,settings)
@@ -26,9 +27,13 @@ def main():
     settings=ModelRegistry.load(require_keys=True)
     store=Store(settings.default.db)
     store.init()
+    gateway.init(store)
+    tools=gateway.ToolRegistry.load(worker=True)
     while True:
         try:
-            if not tick(store,settings):
+            handled_tool=gateway.tick(store,tools)
+            handled_model=tick(store,settings)
+            if not handled_tool and not handled_model:
                 time.sleep(1)
         except Conflict:
             logging.warning("Stale worker result discarded")

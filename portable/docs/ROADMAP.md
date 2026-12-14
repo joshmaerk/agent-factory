@@ -23,3 +23,6 @@ Start with local SQLite to minimize operations, not for distributed scaling. Wor
 
 ### Model registry increment
 Operator-defined profiles and per-job/schedule fingerprint routing implemented; native provider adapters, live provider evaluation, secret manager, per-model prices and hard monetary budgets remain open.
+
+### V0.5 controlled tool gateway
+Operator allowlist and manual playground, grants, bounded reservations, explicit per-call approval, audit and fail-closed worker. Next: validate real MCP interoperability with controlled test server, richer typed schemas, read-only result handoff and bounded multi-agent workflows. No model-driven tool access before security gates.

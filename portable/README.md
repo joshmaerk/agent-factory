@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 0.4
+# Portable Agent Factory — MVP 0.5
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -16,7 +16,7 @@ Logs: `docker compose logs -f worker api`. Stop: `docker compose down` (data ret
 ## Enable a real model (optional)
 Set FACTORY_PROVIDER=openai-compatible, MODEL_BASE_URL ending in /v1, MODEL_NAME, and for a cloud provider MODEL_API_KEY. HTTPS is required when a key is set. Use only a trusted endpoint. For a host Ollama server with its OpenAI-compatible API, use http://host.docker.internal:11434/v1 and an installed model name; leave MODEL_API_KEY empty. The host service must be reachable from Docker; do not expose Ollama to untrusted networks. Alternatively attach a trusted local model container in a private Docker network. Restart both API and worker with `docker compose up -d --force-recreate`. Existing queued jobs with changed provider config fail closed; create new ones. Demo agents cannot run against a live provider.
 
-The model adapter calls chat/completions once per attempt and accepts strict JSON. Some providers/models require different parameters or structured output options; test your model before relying on it. No arbitrary tools, browser, shell, MCP, GitHub writes or code execution. LLM outputs are untrusted drafts.
+The model adapter calls chat/completions once per attempt and accepts strict JSON. Some providers/models require different parameters or structured output options; test your model before relying on it. No arbitrary tools, browser, shell, GitHub writes or code execution; the separate manually approved MCP playground is described below. LLM outputs are untrusted drafts.
 
 ## Operations and boundaries
 - API and worker share a local named volume; SQLite WAL, atomic leases, one active run, at most three attempts per phase. Recovery may repeat an uncertain model request; no external actions are executed. Run ledger shows reserved requests and optionally reported token counts, not billing.
@@ -49,6 +49,16 @@ The legacy FACTORY_PROVIDER / MODEL_NAME / MODEL_BASE_URL default remains unchan
 
 For a trusted HTTPS OpenAI-compatible provider, add a profile with key_required:true and place the key in MODEL_PROFILE_KEYS_JSON as a mapping from profile ID to secret. The worker receives this mapping; API does not. No secrets or full URLs are returned by the models endpoint. The registry does not test endpoint reachability. Native Anthropic and other non-compatible APIs are not implemented. Profile changes require restarting both containers; queued jobs and schedules with unavailable fingerprints fail closed. No automatic fallback across providers. Existing default fingerprints are retained.
  
+## V0.5 controlled tool gateway
+Tools & MCP page: choose an approved agent version, grant a lifetime reservation budget (1–20), submit a public/synthetic text argument, then explicitly approve or reject the exact request. No grant by default. Revocation blocks queued calls; an already-started call cannot be recalled. Interrupted or failed calls are marked unknown and never automatically retried. The built-in text statistics tool is deterministic and offline. Audit events record state transitions, not secrets; the local database does contain input and output text. The user token is shared, so this is not per-user nonrepudiation.
+
+Optional MCP tools are operator-allowlisted through local .env, not dynamically added by users/models. Example (placeholder endpoint and tool name):
+
+    MCP_TOOLS_JSON='[{"id":"lookup","name":"Read-only lookup","server":"local","url":"http://host.docker.internal:8001/mcp","remote_name":"lookup","argument":"text","key_required":false,"read_only":true}]'
+    MCP_TOOL_KEYS_JSON='{}'
+
+Only trusted HTTPS endpoints or keyless host.docker.internal HTTP endpoints are allowed. For HTTPS bearer credentials use key_required:true and map the tool ID to its secret in MCP_TOOL_KEYS_JSON (worker only). Restart both containers after changes. Server must advertise the exact allowed tool with readOnlyHint:true and one supported string argument; annotations are not proof of actual safety. Test the server and use least privilege. Python MCP SDK streamable HTTP, no stdio/shell, no arbitrary URL, no server discovery via UI, no OAuth or tool chaining. Model outputs cannot invoke tools or consume results automatically. Remote text is untrusted. External MCP calls may fail or have unknown outcomes; test on your own trusted server before use. Budget counts reservations, not protocol HTTP requests. All tests are mock/builtin unless otherwise documented.
+
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`
 With mock stack running, export the same FACTORY_TOKEN locally and run `python scripts/smoke.py`. CI builds the images, runs unit tests and the mock API smoke test. Do not interpret that as real model evaluation.

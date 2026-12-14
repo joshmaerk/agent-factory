@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 — controlled tool gateway
+- Operator allowlisted MCP tools and built-in text statistics, immutable per-call approval, version-specific grants and reservation budgets.
+- Persistent tool call queue, audit log and uncertain-outcome handling; no automatic replay or LLM tool execution.
+- Tailwind Tools & MCP page and API/browser tests.
+
 ## 0.4.0 — model registry increment
 - Named mock/OpenAI-compatible profiles selected per job and schedule.
 - Immutable fingerprint routing, worker-only additional credentials, read-only model metadata and profile-aware monitoring.

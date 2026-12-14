@@ -9,3 +9,6 @@ Run 49350279873: Docker build, unit tests and API smoke passed. Browser setup fa
 
 V0.3 final run 49350671441: Docker build, 21 tests, API smoke, browser navigation and mobile width succeeded. Five actual screenshots published as artifact 16789791185.
 V0.4 adds five model registry tests. New CI run required; no real-provider claims.
+
+V0.4 final CI 49351925169 passed build, 26 unit tests, named profile API smoke and browser screenshots.
+V0.5 adds six deterministic gateway tests and built-in tool API smoke; remote MCP compatibility and security review require further evidence.
