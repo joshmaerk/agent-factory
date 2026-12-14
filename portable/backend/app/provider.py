@@ -85,7 +85,7 @@ def generate(settings, run, usage_out=None):
         valid={s["source"] for s in run["knowledge_context"]["sources"]}
         if not refs or not refs<=valid: raise ValueError("Missing or unknown source citation")
     if run.get("web_context") and not output["blockers"]:
-        refs=set(re.findall(r"\\[(W\\d+)\\]",output["summary"]+" "+output["content"]))
+        refs=set(re.findall(r"\[(W\d+)\]",output["summary"]+" "+output["content"]))
         valid={s["source"] for s in run["web_context"]["results"]}
         if not refs or not refs<=valid: raise ValueError("Missing or unknown web source citation")
     return output

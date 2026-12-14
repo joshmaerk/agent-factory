@@ -6,7 +6,7 @@ from .store import Store, Conflict
 from .provider import generate
 from .fleet import enqueue_due
 from . import tools_gateway as gateway
-from . import workflows,knowledge
+from . import workflows,knowledge,quality
 
 def tick(store, settings):
     enqueue_due(store,settings)
@@ -31,13 +31,15 @@ def main():
     gateway.init(store)
     workflows.init(store)
     knowledge.init(store)
+    quality.init(store)
     tools=gateway.ToolRegistry.load(worker=True)
     while True:
         try:
             workflows.advance(store,settings)
             handled_tool=gateway.tick(store,tools)
             handled_model=tick(store,settings)
-            if not handled_tool and not handled_model:
+            handled_quality=quality.tick(store,settings)
+            if not handled_tool and not handled_model and not handled_quality:
                 time.sleep(1)
         except Conflict:
             logging.warning("Stale worker result discarded")

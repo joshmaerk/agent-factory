@@ -10,7 +10,7 @@ from .store import Store, Conflict
 from .fleet import schedules, create_schedule, set_enabled, metrics
 from .catalog import SKILLS, SKILL_VERSION, MAX_ATTEMPTS
 from . import tools_gateway as gateway
-from . import workflows,knowledge,routing,websearch
+from . import workflows,knowledge,routing,websearch,quality
 from .vector_index import Qdrant,Embedder
 import base64
 import binascii
@@ -131,6 +131,19 @@ class WebSearchJob(BaseModel):
     agent_id: AssetId
     model_profile: str | None=None
 
+class QualitySuiteBody(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    name: str=Field(min_length=1,max_length=100)
+    criteria: list[Criterion]=Field(min_length=1,max_length=10)
+    rubric: str=Field(default="",max_length=2000)
+
+class QualityRunBody(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    suite_id: AssetId
+    job_id: AssetId
+    use_judge: bool=Field(default=False,strict=True)
+    model_profile: str | None=None
+
 class ReviewBody(BaseModel):
     model_config=ConfigDict(extra="forbid", str_strip_whitespace=True)
     decision: Literal["approve","reject"]
@@ -152,6 +165,7 @@ def create_app(settings=None):
         knowledge.init(store)
         routing.init(store)
         websearch.init(store)
+        quality.init(store)
         yield
     app=FastAPI(title="Portable Agent Factory",version="0.8.0",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
@@ -186,6 +200,19 @@ def create_app(settings=None):
         try: return fn()
         except (Conflict,KeyError,ValueError): raise
         except Exception: raise HTTPException(503,"Knowledge index or embedding provider unavailable")
+
+    @app.get("/api/quality/suites",dependencies=protected)
+    def quality_suites():
+        return quality.suites(store)
+    @app.post("/api/quality/suites",status_code=201,dependencies=protected)
+    def quality_suite(body:QualitySuiteBody):
+        return translate(lambda:quality.add_suite(store,body.name,[c.model_dump() for c in body.criteria],body.rubric))
+    @app.get("/api/quality/runs",dependencies=protected)
+    def quality_runs():
+        return quality.runs(store)
+    @app.post("/api/quality/runs",status_code=201,dependencies=protected)
+    def quality_run(body:QualityRunBody):
+        return translate(lambda:quality.start(store,routing.select(store,registry,"evaluation",body.model_profile),body.suite_id,body.job_id,body.use_judge))
 
     @app.get("/api/routing",dependencies=protected)
     def model_routes():

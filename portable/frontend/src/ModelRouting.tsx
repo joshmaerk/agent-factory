@@ -1,0 +1,11 @@
+import {useEffect,useState} from "react";
+type Profile={id:string;model:string;mode:string};
+type Api=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
+type Config={routes:Record<string,string>;embedding:{mode:string;model:string;identity:string};search:{provider:string;enabled:boolean}};
+const roles:Record<string,string>={factory:"Agent Factory",agent:"Agentenausführung & Scheduler",rag:"RAG-Antwort",search:"Websuch-Auswertung",evaluation:"LLM-Evaluation"};
+export function ModelRouting({models,api,onSaved}:{models:Profile[];api:Api;onSaved:(r:Record<string,string>)=>void}){
+ const [cfg,setCfg]=useState<Config|null>(null),[error,setError]=useState(""),[message,setMessage]=useState("");
+ useEffect(()=>{api<Config>("routing").then(setCfg).catch(e=>setError(String(e)))},[]);
+ async function save(){if(!cfg)return;try{const r=await api<Record<string,string>>("routing","POST",{routes:cfg.routes});onSaved(r);setMessage("Gespeichert für neue Aufträge.");setError("")}catch(e){setError(String(e));setMessage("")}}
+ return <section className="panel space-y-4"><h2>Modellzuordnung nach Aufgabe</h2><p className="text-sm text-slate-500">Standards für neue Aufträge. Explizite Auswahl überschreibt die Rolle. Bestehende Aufträge bleiben gebunden.</p>{error&&<p className="error">{error}</p>}{cfg&&<><div className="grid gap-3 md:grid-cols-2">{Object.entries(roles).map(([k,label])=><label key={k}>{label}<select value={cfg.routes[k]} onChange={e=>{setCfg({...cfg,routes:{...cfg.routes,[k]:e.target.value}});setMessage("")}}>{!models.some(m=>m.id===cfg.routes[k])&&<option value={cfg.routes[k]}>{cfg.routes[k]} (fehlt)</option>}{models.map(m=><option key={m.id} value={m.id}>{m.id} · {m.model}</option>)}</select></label>)}</div><button className="primary" onClick={()=>void save()}>Modellzuordnung speichern</button>{message&&<p className="text-sm" role="status">{message}</p>}<hr/><h3>Embedding-Modell</h3><p className="text-sm">{cfg.embedding.mode} · {cfg.embedding.model||"deterministisch"}</p><small>Konfiguration in .env: lexical / ollama / openai-compatible. Wechsel erfordert Neuimport.</small><h3>Websuchanbieter</h3><p className="text-sm">{cfg.search.provider}</p><small>Konfiguration in .env: disabled / brave / searxng / mock. Separat vom Auswertungsmodell.</small></>}</section>
+}
