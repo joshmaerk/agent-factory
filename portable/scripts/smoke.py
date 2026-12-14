@@ -87,3 +87,30 @@ else: raise RuntimeError("Tool timeout")
 assert json.loads(call["result"])["words"]==2
 assert any(e["call_id"]==call["id"] and e["event"]=="completed" for e in api("tool-audit"))
 print("PASS: tool grant, approval, execution and audit")
+
+# Reusable two-step workflow; exact approved output must reach step two.
+stages=[{"agent_id":agent["id"],"model_profile":"default","instruction":"Draft report","call_budget":2},
+        {"agent_id":agent["id"],"model_profile":"default","instruction":"Review report","call_budget":2}]
+tpl=api("workflow-templates","POST",{"name":"CI briefing workflow","stages":stages})
+wr=api("workflow-runs","POST",{"template_id":tpl["id"],"objective":"Synthetic briefing","data_class":"SYNTHETIC"})
+def wait_step(rid,index):
+    for _ in range(60):
+        d=api("workflow-runs/"+rid)
+        s=d["steps"][index]
+        if s["status"]=="review": return d,s
+        assert d["status"]=="active"
+        time.sleep(1)
+    raise RuntimeError("Workflow step timeout")
+wd,s1=wait_step(wr["id"],0)
+assert wd["steps"][1]["job_id"] is None
+api("jobs/"+s1["job_id"]+"/review","POST",{"decision":"approve","digest":s1["approval_digest"],"note":"CI workflow stage 1"})
+wd,s2=wait_step(wr["id"],1)
+assert api("jobs/"+s2["job_id"])["workflow_context"]["content"]==s1["output"]["content"]
+api("jobs/"+s2["job_id"]+"/review","POST",{"decision":"approve","digest":s2["approval_digest"],"note":"CI workflow stage 2"})
+for _ in range(30):
+    wd=api("workflow-runs/"+wr["id"])
+    if wd["status"]=="completed": break
+    time.sleep(1)
+else: raise RuntimeError("Workflow completion timeout")
+assert wd["reserved_calls"]==0 and wd["call_budget"]==4
+print("PASS: persisted workflow, approval gates, exact handoff and completion")

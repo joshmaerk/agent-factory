@@ -28,6 +28,18 @@ assert p["enabled"]==1
 api("schedules","POST",{"title":"Daily Research Briefing","requirement":"Synthetic briefing","agent_id":agent["id"],"interval_minutes":1440,"max_runs":10,"call_budget":2,"data_class":"SYNTHETIC"})
 j=api("jobs","POST",{"title":"Management Summary","requirement":"Synthetic summary","agent_id":agent["id"],"data_class":"SYNTHETIC"})
 wait_review(j["id"])
+# Actual reusable workflow and a run awaiting review for the browser.
+agents=api("agents")
+tpl=api("workflow-templates","POST",{"name":"Executive Briefing Workflow","stages":[
+    {"agent_id":agents[0]["id"],"model_profile":"default","instruction":"Structure the research findings.","call_budget":2},
+    {"agent_id":agents[1]["id"],"model_profile":"default","instruction":"Review and consolidate the approved findings.","call_budget":2}]})
+wr=api("workflow-runs","POST",{"template_id":tpl["id"],"objective":"Synthetic management briefing","data_class":"SYNTHETIC"})
+for _ in range(60):
+    wd=api("workflow-runs/"+wr["id"])
+    if wd["steps"][0]["status"]=="review": break
+    assert wd["status"]=="active"
+    time.sleep(1)
+else: raise RuntimeError("Workflow browser fixture timeout")
 out=Path("screenshots");out.mkdir(exist_ok=True)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True)
@@ -49,6 +61,19 @@ with sync_playwright() as pw:
     page.get_by_role("button",name="Monitoring",exact=False).click()
     page.get_by_role("heading",name="Modellnutzung nach Provider / Modell").wait_for()
     page.screenshot(path=str(out/"04-monitoring.png"),full_page=True)
+    page.get_by_role("button",name="Workflows",exact=False).click()
+    page.get_by_role("heading",name="Workflow Builder",exact=True).wait_for()
+    page.get_by_role("heading",name="Executive Briefing Workflow",exact=True).wait_for()
+    page.get_by_role("button",name="Executive Briefing Workflow",exact=False).click()
+    page.get_by_role("button",name="Freigeben & weiter",exact=True).wait_for()
+    page.screenshot(path=str(out/"08-workflows.png"),full_page=True)
+    page.get_by_label("Prüfvermerk").fill("Browser workflow review")
+    page.get_by_role("button",name="Freigeben & weiter",exact=True).click()
+    page.get_by_role("button",name="Ergebnis freigeben",exact=True).wait_for(timeout=30000)
+    page.get_by_label("Prüfvermerk").fill("Browser final review")
+    page.get_by_role("button",name="Ergebnis freigeben",exact=True).click()
+    page.get_by_text("Abgeschlossen",exact=True).first.wait_for(timeout=30000)
+    page.screenshot(path=str(out/"09-workflow-complete.png"),full_page=True)
     page.get_by_role("button",name="Tools & MCP",exact=False).click()
     page.get_by_role("heading",name="Tool & MCP Registry").wait_for()
     page.get_by_role("heading",name="Text statistics",exact=True).wait_for()

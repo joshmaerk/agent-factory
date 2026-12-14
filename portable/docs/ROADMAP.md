@@ -26,3 +26,6 @@ Operator-defined profiles and per-job/schedule fingerprint routing implemented; 
 
 ### V0.5 controlled tool gateway
 Operator allowlist and manual playground, grants, bounded reservations, explicit per-call approval, audit and fail-closed worker. Next: validate real MCP interoperability with controlled test server, richer typed schemas, read-only result handoff and bounded multi-agent workflows. No model-driven tool access before security gates.
+
+### V0.6 sequential workflow increment
+Versioned linear templates, human-gated structured handoff, durable orchestration and execution graph. Next: secure knowledge retrieval, workflow scheduling, branching/parallel DAGs and bounded autonomous delegation after separate safety/quality gates.

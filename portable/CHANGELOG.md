@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 — sequential workflow orchestration
+- Ordered workflow builder, versioned templates, exact agent/model selection and bounded per-stage budgets.
+- Transactional child-job linking, verified approved-result handoff, restart-safe progression and manual review at every stage.
+- Execution graph, status monitoring, cancellation and API/browser tests. No autonomous delegation or parallel execution yet.
+
 ## 0.5.0 — controlled tool gateway
 - Operator allowlisted MCP tools and built-in text statistics, immutable per-call approval, version-specific grants and reservation budgets.
 - Persistent tool call queue, audit log and uncertain-outcome handling; no automatic replay or LLM tool execution.

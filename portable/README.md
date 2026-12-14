@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 0.5
+# Portable Agent Factory — MVP 0.6
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -58,6 +58,11 @@ Optional MCP tools are operator-allowlisted through local .env, not dynamically 
     MCP_TOOL_KEYS_JSON='{}'
 
 Only trusted HTTPS endpoints or keyless host.docker.internal HTTP endpoints are allowed. For HTTPS bearer credentials use key_required:true and map the tool ID to its secret in MCP_TOOL_KEYS_JSON (worker only). Restart both containers after changes. Server must advertise the exact allowed tool with readOnlyHint:true and one supported string argument; annotations are not proof of actual safety. Test the server and use least privilege. Python MCP SDK streamable HTTP, no stdio/shell, no arbitrary URL, no server discovery via UI, no OAuth or tool chaining. Model outputs cannot invoke tools or consume results automatically. Remote text is untrusted. External MCP calls may fail or have unknown outcomes; test on your own trusted server before use. Budget counts reservations, not protocol HTTP requests. All tests are mock/builtin unless otherwise documented.
+
+## V0.6 sequential multi-agent workflows
+The Workflows workspace provides a visual ordered builder, immutable versioned templates and a run execution graph. Choose 2–6 approved agent versions, a pinned model profile and a 1–3 call budget per stage. The same provider mode is required for all stages; different explicitly selected profiles in that mode may receive data. No automatic provider fallback. Create a template, choose its exact version, supply a public/synthetic objective and explicitly start a run. At most 20 active runs; the existing single model worker executes child jobs.
+
+Every stage is a standard agent job with a human review gate. On approval only, a transactional worker tick links the next job, carrying the original objective, step instruction and the immediate predecessor's full approved summary/content as separate untrusted context, with source job ID and review digest. Final approval completes the workflow. No automatic semantic evaluation, tools, dynamic delegation, loops, branching, parallel execution or scheduling of workflows. A rejected/failed/blocked child or missing pinned profile stops the chain. Restart does not duplicate steps. Cancel pending/review jobs and remaining stages; in-flight calls cannot be interrupted. Templates can be revised from the latest version; older versions remain runnable when their model configuration is still available. SQLite tables and job context column are additive; back up the local volume before upgrading. No private information in prompts or exported artifacts.
 
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`

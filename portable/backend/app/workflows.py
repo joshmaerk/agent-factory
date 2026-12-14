@@ -91,6 +91,7 @@ def _detail(db,rid):
     for i,stage in enumerate(result["template"]["stages"]):
         row=rows.get(i,{"seq":i,"job_id":None,"status":"pending","review_note":None,"review_digest":None,"output":None,"error":None,"reserved":0})
         row["output"]=json.loads(row["output"]) if row["output"] else None
+        row["approval_digest"]=digest([row["output"]]) if row["status"]=="review" and row["output"] else None
         result["steps"].append({**stage,**row})
     result["call_budget"]=sum(s["call_budget"] for s in result["steps"])
     result["reserved_calls"]=sum(s["reserved"] for s in result["steps"])

@@ -16,3 +16,6 @@ V0.5 adds six deterministic gateway tests and built-in tool API smoke; remote MC
 Added two controlled loopback MCP SDK protocol tests: successful read-only call and rejection before tools/call for non-read-only annotation. No third-party server tested.
 
 First gateway CI 49353114812 succeeded. Additional protocol test CI 49353259442 exposed a header initialization bug in the logging-hardening edit; corrected and strengthened negative test to require actual tool-list negotiation. Rerun required.
+
+V0.5 final run 49353617685: all 34 unit/protocol tests, Docker/API/browser smoke and screenshot upload passed.
+V0.6 adds nine workflow unit tests and API/browser end-to-end approval handoff checks. New CI evidence required; real models and host migration not verified.
