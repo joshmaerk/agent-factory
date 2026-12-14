@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import re
 import time
@@ -205,7 +206,7 @@ async def remote_call(tool,body):
     import httpx
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
-    headers={"Authorization":"Bearer "+tool.token} if tool.token else {}
+    # Avoid logging upstream URL paths and protocol payloads at INFO/DEBUG.\n    for name in ("httpx","httpcore","mcp"):\n        logging.getLogger(name).setLevel(logging.CRITICAL)\n    headers={"Authorization":"Bearer "+tool.token} if tool.token else {}
     async with asyncio.timeout(45):
         async with httpx.AsyncClient(headers=headers,timeout=10,follow_redirects=False,trust_env=False) as http:
             async with streamable_http_client(tool.url,http_client=http,terminate_on_close=True) as (read,write,_):

@@ -12,3 +12,5 @@ V0.4 adds five model registry tests. New CI run required; no real-provider claim
 
 V0.4 final CI 49351925169 passed build, 26 unit tests, named profile API smoke and browser screenshots.
 V0.5 adds six deterministic gateway tests and built-in tool API smoke; remote MCP compatibility and security review require further evidence.
+
+Added two controlled loopback MCP SDK protocol tests: successful read-only call and rejection before tools/call for non-read-only annotation. No third-party server tested.

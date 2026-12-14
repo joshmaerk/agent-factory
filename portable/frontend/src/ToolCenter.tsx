@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,type FormEvent} from "react";
 type Agent={id:string;name:string;version:number};
 type Tool={id:string;name:string;server:string;transport:string;host:string|null;remote_name:string|null;fingerprint:string};
 type Grant={agent_id:string;tool_id:string;enabled:number;budget:number;used:number;fingerprint:string};
@@ -13,7 +13,7 @@ export function ToolCenter({agents,api}:{agents:Agent[];api:Api}){
  useEffect(()=>{let active=true,loading=false;async function refresh(){if(loading)return;loading=true;try{const [t,g,c,e]=await Promise.all([api<Tool[]>("tools"),api<Grant[]>("tool-grants"),api<Call[]>("tool-calls"),api<Event[]>("tool-audit")]);if(active){setTools(t);setGrants(g);setCalls(c);setEvents(e)}}catch(e){if(active)setError(String(e))}finally{loading=false}}void refresh();const timer=window.setInterval(refresh,2000);return()=>{active=false;window.clearInterval(timer)}},[]);
  async function act(fn:()=>Promise<unknown>){setBusy(true);setError("");try{await fn()}catch(e){setError(String(e))}finally{setBusy(false)}}
  function save(enabled:boolean){void act(async()=>{const g=await api<Grant>("tool-grants","POST",{agent_id:agent,tool_id:tool,enabled,budget:Number(budget)});setGrants(old=>[g,...old.filter(x=>x.agent_id!==g.agent_id||x.tool_id!==g.tool_id)])})}
- function submit(e:React.FormEvent){e.preventDefault();void act(async()=>{const c=await api<Call>("tool-calls","POST",{agent_id:agent,tool_id:tool,text:body,data_class:dataClass});setCalls(old=>[c,...old]);setBody("");setReviewId(c.id);setNote("")})}
+ function submit(e:FormEvent){e.preventDefault();void act(async()=>{const c=await api<Call>("tool-calls","POST",{agent_id:agent,tool_id:tool,text:body,data_class:dataClass});setCalls(old=>[c,...old]);setBody("");setReviewId(c.id);setNote("")})}
  function decide(c:Call,decision:"approve"|"reject"){void act(async()=>{const next=await api<Call>("tool-calls/"+c.id+"/review","POST",{decision,digest:c.digest,note});setCalls(old=>old.map(x=>x.id===c.id?next:x));setReviewId("");setNote("")})}
  const validBudget=Number.isInteger(Number(budget))&&Number(budget)>=1&&Number(budget)<=20;
  return <div className="space-y-5">
