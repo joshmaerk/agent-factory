@@ -38,3 +38,5 @@ Release review displays full skill text and deterministic evidence, not just rev
 V0.9 final run 49362625401 passed all 67 tests and browser export. V1.0 RC1 adds six provider selection tests and API/browser checks; latest CI required. Live providers still untested.
 
 RC1 adds three backup tests and an actual Compose cold backup/restore smoke into a separate ephemeral project; restored SQLite release records and Qdrant retrieval checked. New CI required. Archive encryption and live host migration not validated.
+
+RC1 run 49366653785: build, provider unit/API and Office smoke passed; browser selector timed out finding the exact implicit label. Added explicit accessible names and role selectors; recovery smoke now also runs if Office integration passed but browser fails. Rerun required.

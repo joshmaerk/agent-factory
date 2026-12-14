@@ -106,8 +106,8 @@ with sync_playwright() as pw:
     page.get_by_role("button",name="Modellkonfiguration",exact=False).click()
     page.get_by_role("heading",name="Model Registry",exact=True).wait_for()
     page.get_by_role("heading",name="Modellzuordnung nach Aufgabe",exact=True).wait_for()
-    page.get_by_label("Embedding-Profil",exact=True).select_option("offline")
-    page.get_by_label("Websuch-Profil",exact=True).select_option("ci-search")
+    page.get_by_role("combobox",name="Embedding-Profil",exact=True).select_option("offline")
+    page.get_by_role("combobox",name="Websuch-Profil",exact=True).select_option("ci-search")
     page.get_by_role("button",name="Such- und Embedding-Profile speichern",exact=True).click()
     page.get_by_text("Provider gespeichert.",exact=False).wait_for()
     assert api("provider-profiles")["search"]["selected"]=="ci-search"
