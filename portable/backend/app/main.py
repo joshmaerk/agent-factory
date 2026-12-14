@@ -74,6 +74,7 @@ class WorkflowStage(BaseModel):
     instruction: str=Field(min_length=1,max_length=2000)
     call_budget: int=Field(default=2,ge=1,le=3,strict=True)
     auto_checks: list[Criterion]=Field(default_factory=list,max_length=10)
+    depends_on: list[Annotated[int,Field(strict=True,ge=0,le=5)]] | None=Field(default=None,max_length=5)
 
 class WorkflowTemplateBody(BaseModel):
     model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
@@ -89,7 +90,14 @@ class WorkflowStartBody(BaseModel):
     document_ids: list[Annotated[str,Field(pattern=r"^[a-f0-9-]{36}$")]]=Field(default_factory=list,max_length=10)
     search_query: str | None=Field(default=None,min_length=1,max_length=500)
 
+class CalendarRuleBody(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    timezone: str=Field(min_length=1,max_length=64)
+    time: str=Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+    weekdays: list[Annotated[int,Field(strict=True,ge=0,le=6)]]=Field(min_length=1,max_length=7)
+
 class WorkflowScheduleBody(WorkflowStartBody):
+    calendar_rule: CalendarRuleBody | None=None
     interval_minutes: int=Field(ge=15,le=10080,strict=True)
     max_runs: int=Field(ge=1,le=100,strict=True)
 
@@ -203,7 +211,7 @@ def create_app(settings=None):
         provider_profiles.init(store)
         workflow_scheduler.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.3",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.4",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):

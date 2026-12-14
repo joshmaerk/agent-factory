@@ -1,4 +1,4 @@
-"""Durable, human-gated sequential agent workflows; no dynamic delegation."""
+"""Durable, human-gated static DAG workflows; no dynamic delegation."""
 import json
 import time
 import uuid
@@ -46,9 +46,26 @@ def templates(store):
     with store.connection() as db:
         return [as_template(r) for r in db.execute("SELECT * FROM workflow_templates ORDER BY created DESC")]
 
+def dependencies(stage,i):
+    explicit=stage.get("depends_on")
+    return ([i-1] if i else []) if explicit is None else explicit
+
+def validate_graph(stages):
+    parents=[]
+    for i,stage in enumerate(stages):
+        ds=dependencies(stage,i)
+        if not isinstance(ds,list) or any(type(d) is not int or d<0 or d>=i for d in ds) or len(set(ds))!=len(ds):
+            raise Conflict("Dependencies must be distinct earlier stage indices")
+        parents.append(ds)
+    # Every node must contribute to the sole terminal stage.
+    if set(d for ds in parents for d in ds)!=set(range(len(stages)-1)):
+        raise Conflict("All stages must lead to the final stage")
+    return parents
+
 def create_template(store,registry,name,stages,parent_id=None):
     if not isinstance(name,str) or not 1<=len(name.strip())<=100 or not 2<=len(stages)<=6:
         raise Conflict("Choose a name and 2–6 stages")
+    validate_graph(stages)
     now=time.time();tid=uuid.uuid4().hex;family=tid;version=1
     with store.connection(True) as db:
         if db.execute("SELECT count(*) FROM workflow_templates").fetchone()[0]>=200:
@@ -63,7 +80,7 @@ def create_template(store,registry,name,stages,parent_id=None):
             version=latest+1
         snapshot=[]
         for i,stage in enumerate(stages):
-            if set(stage)-{'auto_checks'}!={"agent_id","model_profile","instruction","call_budget"}:
+            if set(stage)-{'auto_checks','depends_on'}!={"agent_id","model_profile","instruction","call_budget"}:
                 raise Conflict("Invalid workflow stage")
             checks=stage.get("auto_checks",[])
             if not isinstance(checks,list) or len(checks)>10 or any(not isinstance(c,dict) or set(c)!={"operator","text"} or c["operator"] not in {"contains","not_contains"} or not isinstance(c["text"],str) or not 1<=len(c["text"].strip())<=200 for c in checks):
@@ -103,7 +120,7 @@ def _detail(db,rid):
         row=rows.get(i,{"seq":i,"job_id":None,"status":"pending","review_note":None,"review_digest":None,"output":None,"error":None,"reserved":0})
         row["output"]=json.loads(row["output"]) if row["output"] else None
         row["approval_digest"]=digest([row["output"]]) if row["status"]=="review" and row["output"] else None
-        result["steps"].append({**stage,**row})
+        result["steps"].append({**stage,**row,"depends_on":dependencies(stage,i)})
     result["call_budget"]=sum(s["call_budget"] for s in result["steps"])
     result["reserved_calls"]=sum(s["reserved"] for s in result["steps"])
     return result
@@ -178,73 +195,81 @@ def start(store,registry,template_id,objective,data_class,document_ids=(),search
         return _detail(db,rid)
 
 def stop(db,rid,status,reason,now):
+    if status in {"stopped","cancelled"}:
+        # No queued sibling may execute after a failed branch. Preserve failed/blocked evidence.
+        db.execute("""UPDATE phases SET status='cancelled' WHERE status IN ('queued','pending')
+            AND job_id IN (SELECT job_id FROM workflow_steps WHERE run_id=?)""",(rid,))
+        db.execute("""UPDATE jobs SET status='cancelled',updated=? WHERE status IN ('queued','review')
+            AND id IN (SELECT job_id FROM workflow_steps WHERE run_id=?)""",(now,rid))
     db.execute("UPDATE workflow_runs SET status=?,error=?,updated=? WHERE id=?",(status,reason,now,rid))
 
 def advance(store,registry):
-    """Atomic link+job creation; repeat ticks or restarts cannot duplicate a step."""
+    """Atomically enqueue dependency-ready nodes; unique run/seq links prevent duplicates."""
     now=time.time();changed=0
     with store.connection(True) as db:
         active=db.execute("""SELECT r.*,t.name,t.stages,t.skill_version FROM workflow_runs r
             JOIN workflow_templates t ON t.id=r.template_id WHERE r.status='active' ORDER BY r.created LIMIT 20""").fetchall()
         for run in active:
-            rid=run["id"];seq=run["cursor"];stages=json.loads(run["stages"])
-            linked=db.execute("""SELECT j.id,j.status,j.review_digest,p.output FROM workflow_steps w
-                JOIN jobs j ON j.id=w.job_id JOIN phases p ON p.job_id=j.id AND p.seq=0
-                WHERE w.run_id=? AND w.seq=?""",(rid,seq)).fetchone()
-            if linked:
-                if linked["status"]=="review" and seq<len(stages)-1 and stages[seq].get("auto_checks"):
-                    output=json.loads(linked["output"])
-                    evidence=json.loads(run["evidence"]) if run["evidence"] else {}
-                    docs=evidence.get("knowledge")
-                    if docs and not knowledge.allowed(db,stages[seq]["agent_id"],docs["document_ids"]):
-                        stop(db,rid,"stopped","Workflow knowledge grant revoked",now);changed+=1
-                        continue
-                    checks=evaluate(output,stages[seq]["auto_checks"],stages[seq]["mode"])
-                    # Literal checks are not semantic verification. Only intermediate agent jobs.
-                    if not output["blockers"] and all(c["passed"] for c in checks):
-                        sha=digest([output])
-                        db.execute("UPDATE jobs SET status='approved',reviewed=?,updated=?,review_note=?,review_digest=? WHERE id=? AND status='review'",
-                                   (now,now,"AUTO: operator-configured literal handoff rules passed; not human review",sha,linked["id"]))
-                        linked={**dict(linked),"status":"approved","review_digest":sha}
-                if linked["status"] in {"queued","running","review"}:
-                    continue
-                if linked["status"]!="approved":
-                    stop(db,rid,"stopped","Stage "+str(seq+1)+" "+linked["status"],now);changed+=1
-                    continue
-                if seq+1==len(stages):
-                    stop(db,rid,"completed",None,now);changed+=1
-                    continue
-                seq+=1
-            stage=stages[seq]
-            model=registry.resolve(stage["fingerprint"])
-            if model is None or run["skill_version"]!=SKILL_VERSION:
-                stop(db,rid,"stopped","Pinned configuration unavailable; no new job",now);changed+=1
-                continue
-            context=None
-            if seq:
-                prior=json.loads(linked["output"])
-                if linked["review_digest"]!=digest([prior]):
-                    stop(db,rid,"stopped","Previous approval evidence mismatch",now);changed+=1
-                    continue
-                context=canonical({"source_job_id":linked["id"],"review_digest":linked["review_digest"],
-                                   "summary":prior["summary"],"content":prior["content"]})
+            rid=run["id"];stages=json.loads(run["stages"])
+            parents=validate_graph(stages)
+            linked={r["seq"]:dict(r) for r in db.execute("""SELECT w.seq,j.id,j.status,j.review_digest,p.output
+                FROM workflow_steps w JOIN jobs j ON j.id=w.job_id JOIN phases p ON p.job_id=j.id AND p.seq=0
+                WHERE w.run_id=?""",(rid,))}
             evidence=json.loads(run["evidence"]) if run["evidence"] else {}
             docs=evidence.get("knowledge")
-            if docs and not knowledge.allowed(db,stage["agent_id"],docs["document_ids"]):
+            if docs and not all(knowledge.allowed(db,s["agent_id"],docs["document_ids"]) for s in stages):
                 stop(db,rid,"stopped","Workflow knowledge grant revoked",now);changed+=1
                 continue
-            jid=uuid.uuid4().hex
-            requirement=canonical({"workflow_objective":run["objective"],"stage_instruction":stage["instruction"]})
-            db.execute("""INSERT INTO jobs(id,title,requirement,kind,agent_id,mode,model,fingerprint,skill_version,
-                status,created,updated,call_budget,model_profile,workflow_context,knowledge_context,web_context)
-                VALUES(?,?,?,'agent',?,?,?,?,?,'queued',?,?,?,?,?,?,?)""",
-                (jid,(run["name"]+" · "+str(seq+1)+" / "+str(len(stages)))[:100],requirement,stage["agent_id"],
-                 model.mode,model.model,model.fingerprint,SKILL_VERSION,now,now,stage["call_budget"],model.profile_id,context,
-                 canonical(docs) if docs else None,canonical(evidence["web"]) if evidence.get("web") else None))
-            db.execute("INSERT INTO phases(job_id,seq,code,status) VALUES(?,0,'RUN','queued')",(jid,))
-            db.execute("INSERT INTO workflow_steps VALUES(?,?,?,?)",(rid,seq,jid,now))
-            db.execute("UPDATE workflow_runs SET cursor=?,updated=? WHERE id=?",(seq,now,rid))
-            changed+=1
+            failed=next((i for i,r in linked.items() if r["status"] not in {"queued","running","review","approved"}),None)
+            if failed is not None:
+                stop(db,rid,"stopped","Stage "+str(failed+1)+" "+linked[failed]["status"],now);changed+=1
+                continue
+            for i,r in linked.items():
+                if r["status"]!="review" or i==len(stages)-1 or not stages[i].get("auto_checks"): continue
+                output=json.loads(r["output"])
+                checks=evaluate(output,stages[i]["auto_checks"],stages[i]["mode"])
+                if not output["blockers"] and all(c["passed"] for c in checks):
+                    sha=digest([output])
+                    db.execute("UPDATE jobs SET status='approved',reviewed=?,updated=?,review_note=?,review_digest=? WHERE id=? AND status='review'",
+                               (now,now,"AUTO: operator-configured literal handoff rules passed; not human review",sha,r["id"]))
+                    r.update(status="approved",review_digest=sha)
+            if len(linked)==len(stages) and all(r["status"]=="approved" for r in linked.values()):
+                stop(db,rid,"completed",None,now);changed+=1
+                continue
+            ready=[i for i,ds in enumerate(parents) if i not in linked and all(d in linked and linked[d]["status"]=="approved" for d in ds)]
+            prepared=[]
+            for i in ready:
+                stage=stages[i];model=registry.resolve(stage["fingerprint"])
+                if model is None or run["skill_version"]!=SKILL_VERSION:
+                    stop(db,rid,"stopped","Pinned configuration unavailable; no new job",now);changed+=1
+                    break
+                sources=[]
+                for d in parents[i]:
+                    r=linked[d];prior=json.loads(r["output"])
+                    if r["review_digest"]!=digest([prior]) or prior["blockers"]:
+                        break
+                    sources.append({"source_job_id":r["id"],"review_digest":r["review_digest"],
+                                    "summary":prior["summary"],"content":prior["content"]})
+                if len(sources)!=len(parents[i]):
+                    stop(db,rid,"stopped","Previous approval evidence mismatch",now);changed+=1
+                    break
+                # Preserve the old single-parent contract. Multi-parent inputs are individually identified.
+                context=canonical(sources[0] if len(sources)==1 else {"sources":sources}) if sources else None
+                prepared.append((i,stage,model,context))
+            else:
+                for seq,stage,model,context in prepared:
+                    jid=uuid.uuid4().hex
+                    requirement=canonical({"workflow_objective":run["objective"],"stage_instruction":stage["instruction"]})
+                    db.execute("""INSERT INTO jobs(id,title,requirement,kind,agent_id,mode,model,fingerprint,skill_version,
+                        status,created,updated,call_budget,model_profile,workflow_context,knowledge_context,web_context)
+                        VALUES(?,?,?,'agent',?,?,?,?,?,'queued',?,?,?,?,?,?,?)""",
+                        (jid,(run["name"]+" · "+str(seq+1)+" / "+str(len(stages)))[:100],requirement,stage["agent_id"],
+                         model.mode,model.model,model.fingerprint,SKILL_VERSION,now,now,stage["call_budget"],model.profile_id,context,
+                         canonical(docs) if docs else None,canonical(evidence["web"]) if evidence.get("web") else None))
+                    db.execute("INSERT INTO phases(job_id,seq,code,status) VALUES(?,0,'RUN','queued')",(jid,))
+                    db.execute("INSERT INTO workflow_steps VALUES(?,?,?,?)",(rid,seq,jid,now))
+                    db.execute("UPDATE workflow_runs SET cursor=MAX(cursor,?),updated=? WHERE id=?",(seq,now,rid))
+                    changed+=1
     return changed
 
 def cancel(store,rid):
@@ -253,12 +278,8 @@ def cancel(store,rid):
         run=db.execute("SELECT * FROM workflow_runs WHERE id=?",(rid,)).fetchone()
         if not run: raise KeyError("Workflow run")
         if run["status"]!="active": raise Conflict("Workflow is not active")
-        child=db.execute("""SELECT j.id,j.status FROM workflow_steps w JOIN jobs j ON j.id=w.job_id
-            WHERE w.run_id=? AND w.seq=?""",(rid,run["cursor"])).fetchone()
-        if child and child["status"]=="running":
+        if db.execute("""SELECT 1 FROM workflow_steps w JOIN jobs j ON j.id=w.job_id
+            WHERE w.run_id=? AND j.status='running'""",(rid,)).fetchone():
             raise Conflict("Cannot interrupt an active model call")
-        if child and child["status"] in {"queued","review","blocked"}:
-            db.execute("UPDATE phases SET status='cancelled' WHERE job_id=? AND status IN ('queued','pending')",(child["id"],))
-            db.execute("UPDATE jobs SET status='cancelled',updated=? WHERE id=?",(now,child["id"]))
         stop(db,rid,"cancelled","Operator cancelled remaining stages",now)
         return _detail(db,rid)

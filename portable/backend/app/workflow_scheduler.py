@@ -4,7 +4,7 @@ import time
 import uuid
 from .store import Conflict,canonical
 from .catalog import SKILL_VERSION
-from . import workflows,knowledge
+from . import workflows,knowledge,calendar_rules
 from .vector_index import Qdrant,Embedder
 
 def init(store):
@@ -17,9 +17,17 @@ def init(store):
           next_due REAL NOT NULL,created REAL NOT NULL,last_run_id TEXT REFERENCES workflow_runs(id),
           lease TEXT,lease_until REAL,last_error TEXT)""")
 
+    with store.connection(True) as db:
+        if "calendar_rule" not in {r["name"] for r in db.execute("PRAGMA table_info(workflow_schedules)")}:
+            db.execute("ALTER TABLE workflow_schedules ADD COLUMN calendar_rule TEXT")
+
+def next_occurrence(row,now):
+    return calendar_rules.next_due(json.loads(row["calendar_rule"]),now) if row["calendar_rule"] else now+row["interval_minutes"]*60
+
 def public(row):
     d=dict(row)
     for k in ("document_ids","pins"): d[k]=json.loads(d[k])
+    d["calendar_rule"]=json.loads(d["calendar_rule"]) if d["calendar_rule"] else None
     d["preparing"]=bool(d.pop("lease"))
     d.pop("lease_until")
     return d
@@ -41,12 +49,13 @@ class PinnedProviders:
     def index(self,store):
         return Qdrant(Embedder(self.resolve(store,"embedding")))
 
-def create(store,registry,providers,template_id,objective,data_class,interval_minutes,max_runs,document_ids=(),search_query=None):
+def create(store,registry,providers,template_id,objective,data_class,interval_minutes,max_runs,document_ids=(),search_query=None,calendar_rule=None):
     if (type(interval_minutes) is not int or not 15<=interval_minutes<=10080 or
         type(max_runs) is not int or not 1<=max_runs<=100 or data_class not in {"PUBLIC","SYNTHETIC"}
         or not 1<=len(objective.strip())<=4000 or len(document_ids)>10 or len(set(document_ids))!=len(document_ids)
         or search_query is not None and not 1<=len(search_query.strip())<=500):
         raise Conflict("Invalid workflow schedule")
+    if calendar_rule is not None: calendar_rules.validate(calendar_rule)
     pins={}
     if document_ids: pins["embedding"]=providers.resolve(store,"embedding")["fingerprint"]
     if search_query:
@@ -67,9 +76,9 @@ def create(store,registry,providers,template_id,objective,data_class,interval_mi
         if db.execute("SELECT count(*) FROM workflow_schedules").fetchone()[0]>=100:
             raise Conflict("Schedule registry limit")
         db.execute("""INSERT INTO workflow_schedules(id,template_id,objective,data_class,document_ids,search_query,pins,
-                   interval_minutes,max_runs,next_due,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                   interval_minutes,max_runs,next_due,created,calendar_rule) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
                    (sid,template_id,objective.strip(),data_class,canonical(list(document_ids)),search_query,canonical(pins),
-                    interval_minutes,max_runs,now+interval_minutes*60,now))
+                    interval_minutes,max_runs,calendar_rules.next_due(calendar_rule,now) if calendar_rule else now+interval_minutes*60,now,canonical(calendar_rule) if calendar_rule else None))
         return public(db.execute("SELECT * FROM workflow_schedules WHERE id=?",(sid,)).fetchone())
 
 def toggle(store,registry,providers,sid,enabled,now=None):
@@ -88,7 +97,7 @@ def toggle(store,registry,providers,sid,enabled,now=None):
             # Read-only lookup on another connection is safe under SQLite WAL.
             pinned=PinnedProviders(providers,json.loads(s["pins"]))
             for kind in pinned.pins: pinned.resolve(store,kind)
-            db.execute("UPDATE workflow_schedules SET enabled=1,next_due=?,last_error=NULL WHERE id=?",(now+s["interval_minutes"]*60,sid))
+            db.execute("UPDATE workflow_schedules SET enabled=1,next_due=?,last_error=NULL WHERE id=?",(next_occurrence(s,now),sid))
         elif not enabled:
             # In-flight network requests cannot be recalled; invalidating lease prevents job creation.
             db.execute("UPDATE workflow_schedules SET enabled=0,lease=NULL,lease_until=NULL WHERE id=?",(sid,))
@@ -102,7 +111,9 @@ def tick(store,registry,providers,now=None):
         if db.execute("SELECT 1 FROM workflow_schedules WHERE lease IS NOT NULL LIMIT 1").fetchone(): return False
         s=db.execute("SELECT * FROM workflow_schedules WHERE enabled=1 AND lease IS NULL AND next_due<=? ORDER BY next_due LIMIT 1",(now,)).fetchone()
         if not s: return False
-        sid=s["id"];due=now+s["interval_minutes"]*60
+        sid=s["id"];due=next_occurrence(s,now)
+        if s["calendar_rule"] and now-s["next_due"]>300:
+            db.execute("UPDATE workflow_schedules SET next_due=?,last_error='Missed calendar occurrence; skipped' WHERE id=?",(due,sid));return True
         if s["attempts"]>=s["max_runs"]:
             db.execute("UPDATE workflow_schedules SET enabled=0 WHERE id=?",(sid,));return True
         if s["last_run_id"] and db.execute("SELECT 1 FROM workflow_runs WHERE id=? AND status='active'",(s["last_run_id"],)).fetchone():
