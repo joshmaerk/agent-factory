@@ -226,7 +226,7 @@ def create_app(settings=None):
 
     @app.post("/api/web-search",dependencies=protected)
     def web_search(body:WebSearchBody):
-        return translate(lambda:index_action(lambda:websearch.search(store,body.query)))
+        return translate(lambda:index_action(lambda:websearch.search(store,body.query,body.data_class)))
 
     @app.post("/api/web-search/jobs",status_code=201,dependencies=protected)
     def web_search_job(body:WebSearchJob):

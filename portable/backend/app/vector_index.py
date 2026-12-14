@@ -9,10 +9,10 @@ import urllib.error
 from urllib.parse import urlsplit
 from .provider import NoRedirect
 
-def request(url,method="GET",body=None,headers=None):
+def request(url,method="GET",body=None,headers=None,timeout=20):
     req=urllib.request.Request(url,method=method,data=None if body is None else json.dumps(body).encode(),
         headers={"Content-Type":"application/json",**(headers or {})})
-    with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(req,timeout=20) as r:
+    with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(req,timeout=timeout) as r:
         raw=r.read(8*1024*1024+1)
     if len(raw)>8*1024*1024: raise ValueError("Oversized index response")
     return json.loads(raw)

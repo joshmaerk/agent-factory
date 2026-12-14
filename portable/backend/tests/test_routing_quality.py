@@ -90,6 +90,7 @@ class RoutingQualityTest(unittest.TestCase):
         with patch.dict(os.environ,env),patch("app.websearch.request",return_value=fixture) as request:
             r=websearch.search(self.store,"public query")
             self.assertEqual(r["results"][0]["url"],"https://example.com")
+            self.assertEqual(websearch.get(self.store,r["id"])["search_model"],"fixture")
             self.assertIn("kein Originalzitat",r["results"][0]["snippet"])
             body=request.call_args.args[2]
             self.assertEqual(body["model"],"fixture")

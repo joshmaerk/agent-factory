@@ -66,7 +66,7 @@ with sync_playwright() as pw:
     page.get_by_text("CI quality · deterministic-demo",exact=True).wait_for()
     page.screenshot(path=str(out/"11-quality.png"),full_page=True)
     page.get_by_role("button",name="Web Search",exact=False).click()
-    page.get_by_role("heading",name="Web Search",exact=True).wait_for()
+    page.get_by_role("heading",name="Web Search",exact=True,level=1).wait_for()
     page.get_by_label("Suchfrage").fill("Synthetic browser search")
     page.get_by_role("button",name="Websuche starten",exact=True).click()
     page.get_by_text("[W1] Synthetic search result",exact=True).wait_for()
