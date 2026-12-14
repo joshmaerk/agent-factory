@@ -51,6 +51,9 @@ jobs:
           docker save -o "$RUNNER_TEMP/factory-images/api.tar" factory-api:scan
           docker save -o "$RUNNER_TEMP/factory-images/web.tar" factory-web:scan
           docker save -o "$RUNNER_TEMP/factory-images/qdrant.tar" qdrant/qdrant:v1.18.3
+          # Archives contain only synthetic build images; scanner has no DAC override capability.
+          chmod 755 "$RUNNER_TEMP/factory-images"
+          chmod 644 "$RUNNER_TEMP/factory-images/"*.tar
       - name: Scan image archives
         run: |
           # No Docker socket, checkout, GitHub token or application secrets in scanner.
