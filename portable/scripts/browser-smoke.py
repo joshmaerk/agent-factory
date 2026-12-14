@@ -64,6 +64,8 @@ with sync_playwright() as pw:
     page.get_by_role("button",name="Knowledge Base",exact=False).click()
     page.get_by_role("heading",name="Document Library & Berechtigungen",exact=True).wait_for()
     page.get_by_text("Synthetic revenue.txt",exact=True).wait_for()
+    page.get_by_text("Synthetic planning.xlsx",exact=True).wait_for()
+    page.get_by_text("Synthetic strategy.pptx",exact=True).wait_for()
     page.screenshot(path=str(out/"10-knowledge.png"),full_page=True)
     page.get_by_role("button",name="Workflows",exact=False).click()
     page.get_by_role("heading",name="Workflow Builder",exact=True).wait_for()

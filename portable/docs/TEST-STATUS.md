@@ -22,3 +22,5 @@ V0.6 adds nine workflow unit tests and API/browser end-to-end approval handoff c
 
 V0.6 final run 49354959351 passed 43 tests, API/browser workflow checks and screenshots.
 V0.7 adds ten parser and ACL tests, actual Qdrant API smoke and Knowledge browser view. Await current CI; Ollama and live LLM unverified.
+
+Added dedicated Office API smoke in the running Compose API service: generates genuine XLSX/PPTX fixtures, uploads, indexes, grants, retrieves cell/slide references, runs mock RAG; browser verifies the actual imported Office files. Await CI evidence.

@@ -204,7 +204,7 @@ def create_app(settings=None):
             sources=index_action(lambda:knowledge.search(store,Qdrant(),body.agent_id,body.document_ids,body.query))
             if not sources: raise Conflict("No matching source; refine query")
             return store.create(body.title,body.query,model,agent_id=body.agent_id,
-                knowledge_context={"document_ids":body.document_ids,"embedding":Qdrant().identity,"sources":sources})
+                knowledge_context={"document_ids":body.document_ids,"embedding":Qdrant().identity,"data_class":body.data_class,"sources":sources})
         return translate(create)
 
     @app.get("/api/workflow-templates",dependencies=protected)
