@@ -32,3 +32,5 @@ Added native OpenAI web search adapter fixture test (tool required, URL citation
 Run 49359294232: build, unit tests, API smoke, Office RAG passed; new browser check failed due to ambiguous heading selector (two matching headings). Fixed by selecting level 1. Native search model snapshot metadata added; new CI required.
 
 V0.8 final run 49359797986 passed all 61 tests, API/Office/browser smoke. V0.9 adds six release tests, integrated export and local staging smoke, and browser download. Await final CI. No live model or GitHub publication by runtime tested.
+
+Release review displays full skill text and deterministic evidence, not just revision identifiers. Browser/API verification pending latest commit.
