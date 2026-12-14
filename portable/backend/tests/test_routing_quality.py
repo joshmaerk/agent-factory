@@ -81,3 +81,19 @@ class RoutingQualityTest(unittest.TestCase):
             self.assertNotIn("synthetic-fixture",e.identity)
         with patch.dict(os.environ,{**env,"RAG_EMBEDDING_BASE_URL":"http://example.com/v1"}):
             with self.assertRaises(ValueError): Embedder()
+
+    def test_native_search_requires_tool_and_citations(self):
+        fixture={"status":"completed","output":[{"type":"web_search_call","action":{"type":"search"}},
+            {"type":"message","content":[{"type":"output_text","text":"Synthetic result.","annotations":[
+                {"type":"url_citation","url":"https://example.com","title":"Fixture","start_index":0,"end_index":16}]}]}]}
+        env={"SEARCH_PROVIDER":"openai-web","SEARCH_MODEL":"fixture","SEARCH_API_KEY":"synthetic-fixture"}
+        with patch.dict(os.environ,env),patch("app.websearch.request",return_value=fixture) as request:
+            r=websearch.search(self.store,"public query")
+            self.assertEqual(r["results"][0]["url"],"https://example.com")
+            self.assertIn("kein Originalzitat",r["results"][0]["snippet"])
+            body=request.call_args.args[2]
+            self.assertEqual(body["model"],"fixture")
+            self.assertEqual(body["max_tool_calls"],2)
+            self.assertFalse(body["store"])
+        with patch.dict(os.environ,env),patch("app.websearch.request",return_value={"status":"completed","output":[]}):
+            with self.assertRaises(ValueError): websearch.search(self.store,"public query")
