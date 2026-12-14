@@ -1,0 +1,145 @@
+{
+  "solution": {
+    "unique_name": "AgentFactory",
+    "display_name": "Agent Factory",
+    "publisher": "example_publisher",
+    "prefix": "afdemo",
+    "option_value_prefix_observed": null,
+    "version": "1.0.0.0",
+    "development_package": "Unmanaged"
+  },
+  "tables": [
+    {
+      "name": "factoryrequest",
+      "display": "AF – Factory Request",
+      "columns": {
+        "Title": "string",
+        "Requirement": "memo",
+        "DataClass": "string",
+        "PhaseStatus": "string",
+        "Priority": "int",
+        "Mode": "string",
+        "PlanVersion": "string"
+      },
+      "lookups": {}
+    },
+    {
+      "name": "workitem",
+      "display": "AF – Work Item",
+      "columns": {
+        "Phase": "string",
+        "Sequence": "int",
+        "PhaseStatus": "string",
+        "Attempt": "int",
+        "MaxCalls": "int",
+        "LeaseUntil": "datetime",
+        "LeaseToken": "string",
+        "InputRef": "memo",
+        "OutputRef": "memo",
+        "LastError": "memo"
+      },
+      "lookups": {
+        "Request": "factoryrequest"
+      }
+    },
+    {
+      "name": "agent",
+      "display": "AF – Agent Registry",
+      "columns": {
+        "Title": "string",
+        "Version": "string",
+        "OwnerRef": "string",
+        "Runtime": "string",
+        "Lifecycle": "string",
+        "RiskClass": "string",
+        "RepositoryRef": "memo",
+        "Enabled": "bool"
+      },
+      "lookups": {}
+    },
+    {
+      "name": "skill",
+      "display": "AF – Skill Registry",
+      "columns": {
+        "Title": "string",
+        "Version": "string",
+        "RepositoryRef": "memo",
+        "ContentHash": "string",
+        "Lifecycle": "string"
+      },
+      "lookups": {}
+    },
+    {
+      "name": "agentrun",
+      "display": "AF – Agent Run",
+      "columns": {
+        "Attempt": "int",
+        "RunStatus": "string",
+        "Correlation": "string",
+        "StartedAt": "datetime",
+        "EndedAt": "datetime",
+        "CallsObserved": "int",
+        "CallsKnown": "bool",
+        "DurationMs": "int",
+        "ErrorCode": "string",
+        "ErrorDetail": "memo",
+        "RuntimeRef": "memo"
+      },
+      "lookups": {
+        "WorkItem": "workitem",
+        "Agent": "agent"
+      }
+    },
+    {
+      "name": "artifact",
+      "display": "AF – Artifact",
+      "columns": {
+        "ArtifactType": "string",
+        "RepositoryRef": "memo",
+        "CommitSha": "string",
+        "ContentHash": "string",
+        "ArtifactVersion": "string",
+        "ArtifactStatus": "string"
+      },
+      "lookups": {
+        "Request": "factoryrequest",
+        "Run": "agentrun"
+      }
+    },
+    {
+      "name": "evaluation",
+      "display": "AF – Evaluation",
+      "columns": {
+        "TestCode": "string",
+        "Expected": "memo",
+        "Actual": "memo",
+        "Outcome": "string",
+        "EvidenceRef": "memo",
+        "EvaluatorRef": "string"
+      },
+      "lookups": {
+        "Request": "factoryrequest",
+        "Run": "agentrun",
+        "Artifact": "artifact"
+      }
+    },
+    {
+      "name": "releaseapproval",
+      "display": "AF – Release Approval",
+      "columns": {
+        "ReleaseVersion": "string",
+        "CommitSha": "string",
+        "ManifestHash": "string",
+        "Decision": "string",
+        "ReviewerRef": "string",
+        "DecidedAt": "datetime",
+        "EvidenceRef": "memo",
+        "Comment": "memo"
+      },
+      "lookups": {
+        "Request": "factoryrequest",
+        "Artifact": "artifact"
+      }
+    }
+  ]
+}

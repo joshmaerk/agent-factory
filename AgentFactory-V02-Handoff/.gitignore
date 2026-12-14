@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.dataverse/
+.token_cache.bin
+*.pyc
+__pycache__/
+dist/
+.venv/
+*.snk
+*.pfx

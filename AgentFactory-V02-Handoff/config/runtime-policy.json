@@ -1,0 +1,48 @@
+{
+  "version": "0.2.0",
+  "assumed_platform_limit": 12,
+  "platform_limit_verified": false,
+  "planned_max_calls": 8,
+  "hard_gateway_max_calls": 8,
+  "reserved_platform_calls": 4,
+  "max_attempts": 3,
+  "max_parallel_runs": 1,
+  "lease_seconds": 1800,
+  "allowed_data_classes": [
+    "SYNTHETIC",
+    "PUBLIC"
+  ],
+  "production_deploy": false,
+  "phases": [
+    {
+      "id": "F01",
+      "skill": "requirements-engineering",
+      "budget": 3
+    },
+    {
+      "id": "F02",
+      "skill": "agent-architecture",
+      "budget": 4
+    },
+    {
+      "id": "F03",
+      "skill": "skill-engineering",
+      "budget": 6
+    },
+    {
+      "id": "F04",
+      "skill": "integration-engineering",
+      "budget": 5
+    },
+    {
+      "id": "F05",
+      "skill": "evaluation-governance",
+      "budget": 8
+    },
+    {
+      "id": "F06",
+      "skill": "release-engineering",
+      "budget": 5
+    }
+  ]
+}
