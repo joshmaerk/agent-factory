@@ -18,11 +18,14 @@ def request(url,method="GET",body=None,headers=None,timeout=20):
     return json.loads(raw)
 
 class Embedder:
-    def __init__(self):
-        self.mode=os.getenv("RAG_EMBEDDING_MODE","lexical")
-        self.model=os.getenv("RAG_EMBEDDING_MODEL","")
-        self.base=os.getenv("RAG_EMBEDDING_BASE_URL","").rstrip("/")
-        self.key=os.getenv("RAG_EMBEDDING_API_KEY","")
+    def __init__(self,config=None):
+        config=config if config is not None else {"mode":os.getenv("RAG_EMBEDDING_MODE","lexical"),
+            "model":os.getenv("RAG_EMBEDDING_MODEL",""),"base_url":os.getenv("RAG_EMBEDDING_BASE_URL",""),
+            "key":os.getenv("RAG_EMBEDDING_API_KEY","")}
+        self.mode=config["mode"]
+        self.model=config.get("model","")
+        self.base=config.get("base_url","").rstrip("/")
+        self.key=config.get("key","")
         if self.mode not in {"lexical","ollama","openai-compatible"} or self.mode!="lexical" and not self.model:
             raise ValueError("Invalid embedding mode/model")
         if self.mode=="lexical":

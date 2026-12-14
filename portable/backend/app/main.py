@@ -10,7 +10,7 @@ from .store import Store, Conflict
 from .fleet import schedules, create_schedule, set_enabled, metrics
 from .catalog import SKILLS, SKILL_VERSION, MAX_ATTEMPTS
 from . import tools_gateway as gateway
-from . import workflows,knowledge,routing,websearch,quality,engineering
+from . import workflows,knowledge,routing,websearch,quality,engineering,provider_profiles
 from .vector_index import Qdrant,Embedder
 import base64
 import binascii
@@ -152,6 +152,10 @@ class EngineeringReleaseBody(BaseModel):
     change_summary: str=Field(min_length=1,max_length=2000)
     data_class: Literal["PUBLIC","SYNTHETIC"]
 
+class ProviderSelectionBody(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    selections: dict[str,str]
+
 class ReviewBody(BaseModel):
     model_config=ConfigDict(extra="forbid", str_strip_whitespace=True)
     decision: Literal["approve","reject"]
@@ -162,6 +166,7 @@ def create_app(settings=None):
     settings = settings or Settings.load()
     registry=ModelRegistry.load(settings)
     tool_registry=gateway.ToolRegistry.load()
+    providers=provider_profiles.Profiles()
     store=Store(settings.db)
     @asynccontextmanager
     async def lifespan(app):
@@ -175,8 +180,9 @@ def create_app(settings=None):
         websearch.init(store)
         quality.init(store)
         engineering.init(store)
+        provider_profiles.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="0.9.0",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.1",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -241,9 +247,22 @@ def create_app(settings=None):
 
     @app.get("/api/routing",dependencies=protected)
     def model_routes():
-        e=Embedder()
-        return {"routes":routing.routes(store),"embedding":{"mode":e.mode,"model":e.model,"identity":e.identity},
-                "search":websearch.configuration()}
+        try:
+            e=Embedder(providers.resolve(store,"embedding"))
+            embedding={"mode":e.mode,"model":e.model,"identity":e.identity}
+        except Conflict:
+            embedding={"mode":"unavailable","model":"","identity":"unavailable"}
+        try: search=websearch.configuration(providers.resolve(store,"search"))
+        except Conflict: search={"provider":"unavailable","enabled":False,"model":None}
+        return {"routes":routing.routes(store),"embedding":embedding,"search":search}
+
+    @app.get("/api/provider-profiles",dependencies=protected)
+    def provider_options():
+        return providers.summary(store)
+
+    @app.post("/api/provider-profiles",dependencies=protected)
+    def provider_select(body:ProviderSelectionBody):
+        return translate(lambda:providers.configure(store,body.selections))
 
     @app.post("/api/routing",dependencies=protected)
     def set_routes(body:RoutesBody):
@@ -251,7 +270,7 @@ def create_app(settings=None):
 
     @app.post("/api/web-search",dependencies=protected)
     def web_search(body:WebSearchBody):
-        return translate(lambda:index_action(lambda:websearch.search(store,body.query,body.data_class)))
+        return translate(lambda:index_action(lambda:websearch.search(store,body.query,body.data_class,providers.resolve(store,'search'))))
 
     @app.post("/api/web-search/jobs",status_code=201,dependencies=protected)
     def web_search_job(body:WebSearchJob):
@@ -265,7 +284,7 @@ def create_app(settings=None):
 
     @app.get("/api/knowledge",dependencies=protected)
     def knowledge_library():
-        return {**knowledge.library(store),"embedding":Qdrant().identity}
+        return translate(lambda:{**knowledge.library(store),"embedding":providers.index(store).identity})
 
     @app.post("/api/knowledge/collections",status_code=201,dependencies=protected)
     def knowledge_collection(body:CollectionBody):
@@ -276,7 +295,7 @@ def create_app(settings=None):
         def add():
             try: data=base64.b64decode(body.content_base64,validate=True)
             except (ValueError,binascii.Error): raise ValueError("Invalid base64") from None
-            return index_action(lambda:knowledge.ingest(store,Qdrant(),body.collection_id,body.name,data,body.data_class))
+            return index_action(lambda:knowledge.ingest(store,providers.index(store),body.collection_id,body.name,data,body.data_class))
         return translate(add)
 
     @app.post("/api/knowledge/grants",dependencies=protected)
@@ -288,16 +307,17 @@ def create_app(settings=None):
 
     @app.post("/api/knowledge/search",dependencies=protected)
     def knowledge_search(body:KnowledgeQuery):
-        return translate(lambda:index_action(lambda:knowledge.search(store,Qdrant(),body.agent_id,body.document_ids,body.query)))
+        return translate(lambda:index_action(lambda:knowledge.search(store,providers.index(store),body.agent_id,body.document_ids,body.query)))
 
     @app.post("/api/knowledge/jobs",status_code=201,dependencies=protected)
     def knowledge_job(body:KnowledgeJob):
         def create():
             model=routing.select(store,registry,"rag",body.model_profile)
-            sources=index_action(lambda:knowledge.search(store,Qdrant(),body.agent_id,body.document_ids,body.query))
+            index=providers.index(store)
+            sources=index_action(lambda:knowledge.search(store,index,body.agent_id,body.document_ids,body.query))
             if not sources: raise Conflict("No matching source; refine query")
             return store.create(body.title,body.query,model,agent_id=body.agent_id,
-                knowledge_context={"document_ids":body.document_ids,"embedding":Qdrant().identity,"data_class":body.data_class,"sources":sources})
+                knowledge_context={"document_ids":body.document_ids,"embedding":index.identity,"data_class":body.data_class,"sources":sources})
         return translate(create)
 
     @app.get("/api/workflow-templates",dependencies=protected)
