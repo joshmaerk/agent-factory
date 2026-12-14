@@ -29,3 +29,6 @@ Operator allowlist and manual playground, grants, bounded reservations, explicit
 
 ### V0.6 sequential workflow increment
 Versioned linear templates, human-gated structured handoff, durable orchestration and execution graph. Next: secure knowledge retrieval, workflow scheduling, branching/parallel DAGs and bounded autonomous delegation after separate safety/quality gates.
+
+### V0.7 knowledge increment
+Six text-extraction formats, private Qdrant, lexical or optional local Ollama vectors, per-agent/document permissions, explicit search and RAG jobs with source snapshots. Remaining: real embedding evaluation, larger-file indexing jobs, parser isolation, OCR/chart extraction, source deletion/reindex, workflow/scheduler retrieval, independent grounding evaluations and backup/restore.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 — Knowledge Base and RAG
+- Qdrant container, collection/document registry, six document formats including XLSX and PPTX with source locators.
+- Local lexical vectors by default, optional Ollama embeddings, document grants and explicit per-job retrieval snapshots.
+- Tailwind Knowledge Base, source preview and source-aware agent jobs; parser, ACL and integration tests.
+
 ## 0.6.0 — sequential workflow orchestration
 - Ordered workflow builder, versioned templates, exact agent/model selection and bounded per-stage budgets.
 - Transactional child-job linking, verified approved-result handoff, restart-safe progression and manual review at every stage.

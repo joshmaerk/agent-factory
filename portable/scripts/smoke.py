@@ -114,3 +114,19 @@ for _ in range(30):
 else: raise RuntimeError("Workflow completion timeout")
 assert wd["reserved_calls"]==0 and wd["call_budget"]==4
 print("PASS: persisted workflow, approval gates, exact handoff and completion")
+
+import base64
+collection=api("knowledge/collections","POST",{"name":"CI Knowledge"})
+doc=api("knowledge/documents","POST",{"collection_id":collection["id"],"name":"Synthetic revenue.txt","content_base64":base64.b64encode(b"Revenue Umsatz 12345 synthetic").decode(),"data_class":"SYNTHETIC"})
+q={"agent_id":agent["id"],"document_ids":[doc["id"]],"query":"Umsatz Revenue"}
+try:
+    api("knowledge/search","POST",q)
+    raise AssertionError("Ungrantable knowledge retrieved")
+except urllib.error.HTTPError as e: assert e.code==409
+api("knowledge/grants","POST",{"agent_id":agent["id"],"document_id":doc["id"],"enabled":True})
+sources=api("knowledge/search","POST",q)
+assert sources and sources[0]["locator"]=="Zeilen 1–1" and "12345" in sources[0]["text"]
+j=api("knowledge/jobs","POST",{**q,"title":"CI RAG","data_class":"SYNTHETIC","model_profile":"default"})
+r=wait(j)
+assert r["knowledge_context"]["sources"][0]["document_id"]==doc["id"] and "[S1]" in r["phases"][0]["output"]["content"]
+print("PASS: real Qdrant indexing, grants, retrieval and RAG source snapshot")

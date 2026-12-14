@@ -19,3 +19,6 @@ First gateway CI 49353114812 succeeded. Additional protocol test CI 49353259442 
 
 V0.5 final run 49353617685: all 34 unit/protocol tests, Docker/API/browser smoke and screenshot upload passed.
 V0.6 adds nine workflow unit tests and API/browser end-to-end approval handoff checks. New CI evidence required; real models and host migration not verified.
+
+V0.6 final run 49354959351 passed 43 tests, API/browser workflow checks and screenshots.
+V0.7 adds ten parser and ACL tests, actual Qdrant API smoke and Knowledge browser view. Await current CI; Ollama and live LLM unverified.
