@@ -1,6 +1,7 @@
 import logging
 import time
 from .settings import Settings
+from .models import ModelRegistry, resolve_settings
 from .store import Store, Conflict
 from .provider import generate
 from .fleet import enqueue_due
@@ -12,7 +13,7 @@ def tick(store, settings):
         return False
     usage={}
     try:
-        result = generate(settings,run,usage)
+        result = generate(resolve_settings(settings,run["fingerprint"]),run,usage)
     except Exception as exc:
         # Never store upstream bodies, request details or secrets.
         store.finish(run,error=type(exc).__name__+": model output or connection failed",usage=usage or None)
@@ -22,8 +23,8 @@ def tick(store, settings):
 
 def main():
     logging.basicConfig(level=logging.INFO)
-    settings=Settings.load()
-    store=Store(settings.db)
+    settings=ModelRegistry.load(require_keys=True)
+    store=Store(settings.default.db)
     store.init()
     while True:
         try:

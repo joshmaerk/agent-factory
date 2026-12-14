@@ -46,3 +46,7 @@ assert api("jobs/"+rev["id"]+"/package")["agent"]["version"]==2
 check=api("jobs","POST",{"title":"CI check","requirement":"Synthetic","data_class":"SYNTHETIC","agent_id":agent["id"],"criteria":[{"operator":"contains","text":"DEMO"}]})
 assert wait(check)["evaluation"][0]["passed"]
 print("PASS: UI, health, auth, six phases, approval, registry and agent run")
+
+profiles=api("models")
+assert any(p["id"]=="default" and p["mode"]=="mock" for p in profiles)
+assert all("api_key" not in p and "base_url" not in p for p in profiles)

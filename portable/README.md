@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 0.3
+# Portable Agent Factory — MVP 0.4
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -37,10 +37,18 @@ The model adapter calls chat/completions once per attempt and accepts strict JSO
 - Tailwind/Vite dashboard with overview, jobs, registry, skills, schedules, monitoring and read-only model settings. Responsive navigation.
 - Schedules pin an approved agent revision and model fingerprint; create paused, then explicitly enable. Minimum interval 15 minutes, maximum 100 generated jobs per schedule, maximum 20 enabled, no backlog replay. A prior queued/running/review/blocked job suppresses the next occurrence. Pause does not interrupt already-created jobs. Provider or skill version change disables the schedule on its next due tick.
 - Worker queues due jobs transactionally in SQLite. This is a relative elapsed-time interval (not calendar/time-zone recurrence). No background external actions or automatic approval.
-- Token telemetry stores only valid provider-reported input/output values; unknown values remain null. Usage table includes retries and distinguishes demo. Cost scenario uses operator-entered uniform prices, not real provider bills. Full provider registry and per-model price history remain future work.
+- Token telemetry stores only valid provider-reported input/output values; unknown values remain null. Usage table includes retries and distinguishes demo. Cost scenario uses operator-entered uniform prices, not real provider bills. Per-model price history and native provider adapters remain future work.
 - Additive schema changes require stopped-volume backup and coordinated API/worker upgrade. No live model or host validation claimed.
 - See [UI design](docs/UI-DESIGN.md).
 
+## V0.4 model profiles
+The legacy FACTORY_PROVIDER / MODEL_NAME / MODEL_BASE_URL default remains unchanged. Add named profiles through local .env; never commit actual credentials or endpoints. Example (replace model IDs and host with your trusted deployment):
+
+    MODEL_PROFILES_JSON='[{"id":"local","mode":"openai-compatible","model":"YOUR_INSTALLED_MODEL","base_url":"http://host.docker.internal:11434/v1"},{"id":"demo","mode":"mock"}]'
+    MODEL_PROFILE_KEYS_JSON='{}'
+
+For a trusted HTTPS OpenAI-compatible provider, add a profile with key_required:true and place the key in MODEL_PROFILE_KEYS_JSON as a mapping from profile ID to secret. The worker receives this mapping; API does not. No secrets or full URLs are returned by the models endpoint. The registry does not test endpoint reachability. Native Anthropic and other non-compatible APIs are not implemented. Profile changes require restarting both containers; queued jobs and schedules with unavailable fingerprints fail closed. No automatic fallback across providers. Existing default fingerprints are retained.
+ 
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`
 With mock stack running, export the same FACTORY_TOKEN locally and run `python scripts/smoke.py`. CI builds the images, runs unit tests and the mock API smoke test. Do not interpret that as real model evaluation.

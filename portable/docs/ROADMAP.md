@@ -20,3 +20,6 @@ GitHub PR generation only with explicit scoped permissions and human review; age
 
 ## Decision record
 Start with local SQLite to minimize operations, not for distributed scaling. Worker separates inference from API. Model settings are operator-controlled; no per-task URL, network tools or code execution. Human approval registers an immutable text candidate, not an installed autonomous program. Use a separate directory and branch to preserve the existing edition. All public repository content must remain generic. No Dataverse dependencies.
+
+### Model registry increment
+Operator-defined profiles and per-job/schedule fingerprint routing implemented; native provider adapters, live provider evaluation, secret manager, per-model prices and hard monetary budgets remain open.

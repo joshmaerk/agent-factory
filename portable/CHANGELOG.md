@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — model registry increment
+- Named mock/OpenAI-compatible profiles selected per job and schedule.
+- Immutable fingerprint routing, worker-only additional credentials, read-only model metadata and profile-aware monitoring.
+- Additive migration and compatibility with legacy default profile.
+
 ## 0.3.0 — fleet control increment
 - Tailwind CSS control center with responsive sidebar, overview, schedule management and usage monitoring.
 - Persistent paused-by-default bounded interval schedules; transactionally queued runs and duplicate suppression.

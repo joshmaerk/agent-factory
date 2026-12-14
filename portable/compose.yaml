@@ -8,6 +8,7 @@ services:
       FACTORY_PROVIDER: ${FACTORY_PROVIDER:-mock}
       MODEL_NAME: ${MODEL_NAME:-}
       MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+      MODEL_PROFILES_JSON: ${MODEL_PROFILES_JSON:-[]}
     volumes:
       - factory-data:/data
     healthcheck:
@@ -25,7 +26,9 @@ services:
       FACTORY_PROVIDER: ${FACTORY_PROVIDER:-mock}
       MODEL_NAME: ${MODEL_NAME:-}
       MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+      MODEL_PROFILES_JSON: ${MODEL_PROFILES_JSON:-[]}
       MODEL_API_KEY: ${MODEL_API_KEY:-}
+      MODEL_PROFILE_KEYS_JSON: ${MODEL_PROFILE_KEYS_JSON:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

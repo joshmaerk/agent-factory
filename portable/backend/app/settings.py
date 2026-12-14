@@ -11,10 +11,15 @@ class Settings:
     base_url: str
     api_key: str
     token: str
+    profile_id: str = "default"
+    key_required: bool = False
 
     @property
     def fingerprint(self):
-        return sha256(f"{self.mode}|{self.model}|{self.base_url}".encode()).hexdigest()
+        value=f"{self.mode}|{self.model}|{self.base_url}"
+        if self.profile_id!="default":
+            value=f"{self.profile_id}|{value}|{int(self.key_required)}"
+        return sha256(value.encode()).hexdigest()
 
     @classmethod
     def load(cls):

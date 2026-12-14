@@ -7,6 +7,7 @@ import time
 import uuid
 from .catalog import FACTORY_PHASES, MAX_ATTEMPTS, LEASE_SECONDS, SKILLS, SKILL_VERSION
 from .lifecycle import parse_skill, evaluate, asset_hash
+from .models import resolve_settings
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -95,7 +96,9 @@ class Store:
                         "call_budget":"INTEGER NOT NULL DEFAULT 18",
                         "criteria":"TEXT NOT NULL DEFAULT '[]'",
                         "evaluation":"TEXT NOT NULL DEFAULT '[]'",
-                        "schedule_id":"TEXT REFERENCES schedules(id)"},
+                        "schedule_id":"TEXT REFERENCES schedules(id)",
+                        "model_profile":"TEXT NOT NULL DEFAULT 'default'"},
+                "schedules":{"model_profile":"TEXT NOT NULL DEFAULT 'default'"},
                 "agents":{"family_id":"TEXT","parent_id":"TEXT REFERENCES agents(id)"},
                 "runs":{"prompt_tokens":"INTEGER","completion_tokens":"INTEGER"}
             }
@@ -163,8 +166,8 @@ class Store:
                 VALUES(?,?,?,?,?,?,?,?,?,'queued',?,?)""",
                 (job_id,title,requirement,"agent" if agent_id else "factory",agent_id,
                  settings.mode,settings.model,settings.fingerprint,SKILL_VERSION,now,now))
-            db.execute("UPDATE jobs SET source_agent_id=?,call_budget=?,criteria=? WHERE id=?",
-                       (source_agent_id,call_budget,canonical(list(criteria)),job_id))
+            db.execute("UPDATE jobs SET source_agent_id=?,call_budget=?,criteria=?,model_profile=? WHERE id=?",
+                       (source_agent_id,call_budget,canonical(list(criteria)),settings.profile_id,job_id))
             db.executemany("INSERT INTO job_skills VALUES(?,?)",[(job_id,k) for k in skill_ids])
             db.executemany("INSERT INTO phases(job_id,seq,code,status) VALUES(?,?,?,?)",
                 [(job_id,i,code,"queued" if i == 0 else "pending") for i,code in enumerate(codes)])
@@ -172,7 +175,7 @@ class Store:
 
     def jobs(self):
         with self.connection() as db:
-            return [dict(x) for x in db.execute("""SELECT j.id,j.title,j.kind,j.status,j.mode,j.model,j.created,j.updated,j.call_budget,
+            return [dict(x) for x in db.execute("""SELECT j.id,j.title,j.kind,j.status,j.mode,j.model,j.created,j.updated,j.call_budget,j.model_profile,
                 (SELECT count(*) FROM phases p WHERE p.job_id=j.id AND p.status='done') AS completed,
                 (SELECT count(*) FROM phases p WHERE p.job_id=j.id) AS total
                 FROM jobs j ORDER BY created DESC LIMIT 100""")]
@@ -226,12 +229,13 @@ class Store:
                 ORDER BY j.created,p.seq LIMIT 1""",(now,)).fetchone()
             if not row:
                 return None
-            if row["fingerprint"] != settings.fingerprint or row["skill_version"] != SKILL_VERSION:
+            selected=resolve_settings(settings,row["fingerprint"])
+            if selected is None or row["skill_version"] != SKILL_VERSION:
                 db.execute("UPDATE phases SET status='failed',error='Configuration changed; recreate request' WHERE job_id=? AND seq=?", (row["job_id"],row["seq"]))
                 db.execute("UPDATE jobs SET status='failed',updated=? WHERE id=?",(now,row["job_id"]))
                 return None
             reserved=db.execute("SELECT COALESCE(SUM(call_reservations),0) FROM runs WHERE job_id=?",(row["job_id"],)).fetchone()[0]
-            if settings.mode!="mock" and reserved>=row["call_budget"]:
+            if selected.mode!="mock" and reserved>=row["call_budget"]:
                 db.execute("UPDATE phases SET status='blocked',error='Model call budget exhausted' WHERE job_id=? AND seq=?",(row["job_id"],row["seq"]))
                 db.execute("UPDATE jobs SET status='blocked',updated=? WHERE id=?",(now,row["job_id"]))
                 return None
@@ -241,7 +245,7 @@ class Store:
             db.execute("UPDATE jobs SET status='running',updated=? WHERE id=?",(now,row["job_id"]))
             db.execute("""INSERT INTO runs(id,job_id,seq,attempt,status,started,call_reservations)
                 VALUES(?,?,?,?,'running',?,?)""",
-                (lease,row["job_id"],row["seq"],row["attempts"]+1,now,0 if settings.mode=="mock" else 1))
+                (lease,row["job_id"],row["seq"],row["attempts"]+1,now,0 if selected.mode=="mock" else 1))
             previous = [json.loads(x["output"]) for x in db.execute("SELECT output FROM phases WHERE job_id=? AND status='done' ORDER BY seq",(row["job_id"],))]
             agent = db.execute("SELECT instructions FROM agents WHERE id=?", (row["agent_id"],)).fetchone() if row["agent_id"] else None
             source=db.execute("SELECT name,instructions,version FROM agents WHERE id=?",(row["source_agent_id"],)).fetchone() if row["source_agent_id"] else None
