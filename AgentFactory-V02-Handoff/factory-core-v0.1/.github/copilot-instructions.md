@@ -1,0 +1,2 @@
+# GitHub Copilot instructions
+Follow AGENTS.md and governance/POLICY.md. Implement changes in a branch and output diffs for human review. Do not use cloud credentials or deploy. Do not treat generated specs as native Copilot Studio definitions. Run the local commands in AGENTS.md. Keep every generated artifact draft-only; use Python standard library. Never modify CI or governance to bypass a failing check.

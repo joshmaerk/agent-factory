@@ -1,0 +1,22 @@
+{
+  "agent_id": "f00-factory",
+  "name": "Agent Factory DEV",
+  "version": "0.1.0",
+  "harness": "microsoft-copilot",
+  "status": "draft",
+  "owner": "Vertriebssteuerung (zu bestätigen)",
+  "data_class": "synthetic",
+  "target": "copilot-studio-dev",
+  "deployment_allowed": false,
+  "skills": [
+    "requirements-engineering",
+    "agent-architecture",
+    "skill-engineering",
+    "integration-engineering",
+    "evaluation-governance",
+    "release-engineering"
+  ],
+  "tools": [],
+  "connected_agents": [],
+  "knowledge_sources": []
+}

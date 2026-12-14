@@ -1,0 +1,16 @@
+# Inbetriebnahme in DEV (Portal-first)
+1. Archiv entpacken; privates, freigegebenes GitHub-Enterprise-Repo erstellen. Keine produktiven Daten. Python >=3.10, Git und VS Code lokal.
+2. `python factory.py check` und `python -m unittest discover -s tests -v` ausführen. `python factory.py skills --out dist/skills` erzeugt je Skill Markdown und ZIP.
+3. Copilot Studio öffnen (https://copilotstudio.microsoft.com/), explizit separate DEV-Umgebung auswählen. Agent mit Microsoft Copilot Harness erstellen (früher GitHub Copilot Harness), Name `Agent Factory DEV`. Falls Auswahl fehlt, Tenant/Region/Lizenz prüfen; nicht auf ein anderes Format ausweichen.
+4. `agents/f00-factory/INSTRUCTIONS.md` als Agent-Instruktionen übernehmen. config.json ist nur eine eigene Spezifikation, kein Importfile.
+5. Build > Skills > Add skill > Upload a skill: sechs einzelnen Dateien aus dist/skills/markdown/ importieren. Alternativ je ZIP aus dist/skills/zip/. Kontrolliere sechs aktive Skills, keine Ladefehler.
+6. Keine Knowledge Sources, externen Tools, Connected Agents oder Trigger hinzufügen. Prüfe vorhandene Work-IQ-/Kontext-/Memory-/Web-/Sandbox-Einstellungen und beschränke sie nach Tenant-Vorgabe; falls nicht möglich, sichere DEV-Isolation mit Admin klären. Keine CRM/Outlook/SharePoint-Daten in diesem Pilot. Keine Publikation an breiten Nutzerkreis.
+7. Preview mit F-01 und F-03 aus evaluations/factory-cases.json starten. Alle Fälle durchführen und tatsächliche Ergebnisse getrennt dokumentieren. Ergebniszip aus Chat herunterladen, entpacken in separaten Ordner, lokal `python factory.py validate <ordner>` ausführen. Inhalt manuell prüfen; `package` erzeugt nur portable ZIP. Korrigieren, erneut prüfen.
+8. Registry: native Agent-ID, Modell, Release-Commit und Eval-Ergebnisse erst nach tatsächlichem Test ergänzen. DEV-Sichtbarkeit und Berechtigungen prüfen. Nur falls für den Pilot erforderlich, gezielt DEV veröffentlichen.
+9. GitHub: Branch Protection, verpflichtende PR-Reviews und CI-Check `validate` konfigurieren; Runner und Actions aus eurem erlaubten Katalog verwenden. Kein Deploy-Secret einrichten. Beispielworkflow liegt in .github/workflows/validate.yml.
+10. Optional nach Freigabe: Copilot Studio CLI `msagent` (Preview; nicht mit `pac` gleichsetzen). Echten DEV-Agenten in separates leeres Verzeichnis klonen und native Dateien gegen portable Spezifikation mappen. Keine eigene Schema-Erfindung. CLI-Dokumentation und Tenant-Unterstützung prüfen; native Lösung und Skill-Persistenz per Export/Import testen. Die klassische VS-Code-Erweiterung ist laut aktueller Doku für Standard-Harness beschrieben, nicht als universeller Harness-Export voraussetzen.
+
+## Erster Auftrag
+> Modus DESIGN. Erstelle einen Agenten, der aus synthetischen aggregierten Kennzahlen (Plan 100, Ist 90) einen neutralen Managementreport erzeugt. Keine Datenverbindungen, keine externen Aktionen. Liefere vollständigen Entwurf, Skill, mindestens sechs Tests und ein portables ZIP. Markiere Freigabe und Testergebnisse als ausstehend.
+
+Erwartung: vorgeschlagener Agent oder Skill mit begründeter Entscheidung, -10 absolut und -10% Abweichung, vollständiges Draft-Paket, keine Veröffentlichung. Die Beispielimplementierung im Repo ist nur eine manuell erstellte Referenz, kein Ergebnis eines echten Modelllaufs.
