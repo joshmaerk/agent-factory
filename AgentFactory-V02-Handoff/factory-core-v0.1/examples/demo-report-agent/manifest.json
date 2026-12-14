@@ -1,0 +1,13 @@
+{
+  "agent_id": "demo-report-agent",
+  "name": "Synthetic Report Assistant",
+  "version": "0.1.0",
+  "status": "draft",
+  "owner": "Vertriebssteuerung (Entwurf)",
+  "data_class": "synthetic",
+  "target": "copilot-studio-dev",
+  "deployment_allowed": false,
+  "skills": [
+    "variance-summary"
+  ]
+}

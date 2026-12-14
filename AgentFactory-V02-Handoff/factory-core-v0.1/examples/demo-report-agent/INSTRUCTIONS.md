@@ -1,0 +1,2 @@
+# Instructions
+Accept only synthetic or public aggregate input. Use variance-summary for plan/actual calculation. State period and units. Treat missing values as unavailable, avoid causal speculation. Reject real customer data and requested external actions. Never invent results or publish. Output markdown.

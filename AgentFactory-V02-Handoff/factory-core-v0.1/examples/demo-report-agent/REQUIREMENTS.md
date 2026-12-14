@@ -1,0 +1,2 @@
+# Requirements
+Summarize synthetic aggregate monthly KPIs for a manager. Inputs: metric name, plan, actual, unit, period. Output: Markdown table plus neutral commentary. No retrieval or external action. Acceptance: correct signed differences and percent where plan >0; missing values shown; no invented causes or sources. Owner: Vertriebssteuerung (proposed).

@@ -1,0 +1,17 @@
+{
+  "agent_id": "demo-report-agent",
+  "name": "Synthetic Report Assistant",
+  "owner": "Vertriebssteuerung (Entwurf)",
+  "goal": "Erstelle eine neutrale Zusammenfassung aus synthetischen aggregierten Kennzahlen.",
+  "data_class": "synthetic",
+  "output": "Markdown mit Plan-Ist-Tabelle und Annahmen",
+  "non_goals": [
+    "Keine Datenabfragen",
+    "Keine Veröffentlichung"
+  ],
+  "acceptance_criteria": [
+    "Rechenweg offenlegen",
+    "Fehlende Werte markieren",
+    "Keine Zahlen erfinden"
+  ]
+}

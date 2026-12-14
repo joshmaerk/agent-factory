@@ -1,0 +1,44 @@
+[
+  {
+    "skill_id": "requirements-engineering",
+    "role": "F01",
+    "version": "0.1.0",
+    "status": "draft",
+    "path": "skills/requirements-engineering/SKILL.md"
+  },
+  {
+    "skill_id": "agent-architecture",
+    "role": "F02",
+    "version": "0.1.0",
+    "status": "draft",
+    "path": "skills/agent-architecture/SKILL.md"
+  },
+  {
+    "skill_id": "skill-engineering",
+    "role": "F03",
+    "version": "0.1.0",
+    "status": "draft",
+    "path": "skills/skill-engineering/SKILL.md"
+  },
+  {
+    "skill_id": "integration-engineering",
+    "role": "F04",
+    "version": "0.1.0",
+    "status": "draft",
+    "path": "skills/integration-engineering/SKILL.md"
+  },
+  {
+    "skill_id": "evaluation-governance",
+    "role": "F05",
+    "version": "0.1.0",
+    "status": "draft",
+    "path": "skills/evaluation-governance/SKILL.md"
+  },
+  {
+    "skill_id": "release-engineering",
+    "role": "F06",
+    "version": "0.1.0",
+    "status": "draft",
+    "path": "skills/release-engineering/SKILL.md"
+  }
+]

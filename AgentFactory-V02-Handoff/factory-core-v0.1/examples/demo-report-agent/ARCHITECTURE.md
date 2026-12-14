@@ -1,0 +1,2 @@
+# Architecture
+A reusable variance-summary skill suffices for the method. A standalone DEV demonstration agent hosts it to exercise the Factory packaging path; not a recommendation to deploy a separate production agent. No connector, knowledge, autonomous trigger or connected agent. Input is supplied by the tester. Output only to current chat.
