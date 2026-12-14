@@ -75,6 +75,8 @@ class WorkflowStage(BaseModel):
     call_budget: int=Field(default=2,ge=1,le=3,strict=True)
     auto_checks: list[Criterion]=Field(default_factory=list,max_length=10)
     depends_on: list[Annotated[int,Field(strict=True,ge=0,le=5)]] | None=Field(default=None,max_length=5)
+    rag_query: str | None=Field(default=None,min_length=1,max_length=500)
+    web_query: str | None=Field(default=None,min_length=1,max_length=500)
 
 class WorkflowTemplateBody(BaseModel):
     model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
@@ -211,7 +213,7 @@ def create_app(settings=None):
         provider_profiles.init(store)
         workflow_scheduler.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.4",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.5",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):

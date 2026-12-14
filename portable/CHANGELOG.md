@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.0-rc.5 — stage research
+- Fixed per-stage RAG and web queries, distinct citations, bounded start preparation, schedule provider pinning and React controls.
+
 ## 1.0.0-rc.4 — DAG and calendar
 - Explicit static workflow dependencies, atomic ready-node scheduling, multi-parent approved evidence, fail-closed sibling cancellation.
 - Local weekly calendar rules with timezone/DST policy, UI and regression tests; legacy interval and sequential behavior preserved.

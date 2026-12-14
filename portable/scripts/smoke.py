@@ -280,3 +280,17 @@ assert s["calendar_rule"]==calendar and not s["enabled"]
 api("workflow-schedules/"+s["id"]+"/enabled","POST",{"enabled":True})
 api("workflow-schedules/"+s["id"]+"/enabled","POST",{"enabled":False})
 print("PASS: DAG join and timezone-aware calendar schedule API")
+
+stage_tpl=api("workflow-templates","POST",{"name":"CI stage research","stages":[
+    {**auto,"rag_query":"Umsatz Revenue","web_query":"Stage-specific fixture"},
+    {**auto,"web_query":"Another fixture"}]})
+stage_run=api("workflow-runs","POST",{"template_id":stage_tpl["id"],"objective":"Umsatz Revenue","data_class":"SYNTHETIC","document_ids":[doc["id"]]})
+assert stage_run["evidence"]["stages"]["0"]["knowledge"]["sources"][0]["source"]=="S101"
+for i in range(2):
+    wd,step=wait_step(stage_run["id"],i)
+    child=api("jobs/"+step["job_id"])
+    assert child["web_context"]["results"][0]["source"]=="W"+str(101+10*i)
+    assert ("[W"+str(101+10*i)+"]") in step["output"]["content"]
+    assert child["knowledge_context"]["sources"][0]["source"]==("S101" if i==0 else "S1")
+    api("jobs/"+step["job_id"]+"/review","POST",{"decision":"approve","digest":step["approval_digest"],"note":"CI stage research"})
+print("PASS: stage-specific RAG/web source snapshots and unique citation IDs")

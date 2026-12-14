@@ -57,21 +57,22 @@ def create(store,registry,providers,template_id,objective,data_class,interval_mi
         raise Conflict("Invalid workflow schedule")
     if calendar_rule is not None: calendar_rules.validate(calendar_rule)
     pins={}
-    if document_ids: pins["embedding"]=providers.resolve(store,"embedding")["fingerprint"]
-    if search_query:
-        p=providers.resolve(store,"search")
-        if p["provider"]=="disabled": raise Conflict("Web search disabled")
-        pins["search"]=p["fingerprint"]
     now=time.time();sid=uuid.uuid4().hex
     with store.connection(True) as db:
         t=db.execute("SELECT * FROM workflow_templates WHERE id=?",(template_id,)).fetchone()
         if not t: raise KeyError("Workflow template")
         stages=json.loads(t["stages"])
+        need_rag,need_web=workflows.research_plan(stages,document_ids,search_query)
+        if need_rag: pins["embedding"]=providers.resolve(store,"embedding")["fingerprint"]
+        if need_web:
+            p=providers.resolve(store,"search")
+            if p["provider"]=="disabled": raise Conflict("Web search disabled")
+            pins["search"]=p["fingerprint"]
         if t["skill_version"]!=SKILL_VERSION or any(registry.resolve(s["fingerprint"]) is None for s in stages):
             raise Conflict("Template configuration changed")
         if document_ids and not all(knowledge.allowed(db,s["agent_id"],document_ids) for s in stages):
             raise Conflict("Every agent needs document grants")
-        if search_query and p["provider"]=="mock" and stages[0]["mode"]!="mock":
+        if need_web and p["provider"]=="mock" and stages[0]["mode"]!="mock":
             raise Conflict("Mock search cannot enter live workflow")
         if db.execute("SELECT count(*) FROM workflow_schedules").fetchone()[0]>=100:
             raise Conflict("Schedule registry limit")
@@ -122,7 +123,7 @@ def tick(store,registry,providers,now=None):
             db.execute("UPDATE workflow_schedules SET next_due=?,last_error='Workflow queue full; occurrence skipped' WHERE id=?",(due,sid));return True
         lease=uuid.uuid4().hex
         db.execute("UPDATE workflow_schedules SET attempts=attempts+1,next_due=?,lease=?,lease_until=?,last_error=NULL WHERE id=?",
-                   (due,lease,now+300,sid))
+                   (due,lease,now+900,sid))
     try:
         pinned=PinnedProviders(providers,json.loads(s["pins"]))
         workflows.start(store,registry,s["template_id"],s["objective"],s["data_class"],

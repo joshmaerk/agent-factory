@@ -67,3 +67,16 @@ class SchedulerTest(unittest.TestCase):
         self.assertEqual(self.row()["calendar_rule"],rule)
         self.assertIn("Missed",self.row()["last_error"])
         self.assertGreater(self.row()["next_due"],time.time())
+
+    def test_stage_search_pinned_without_shared_query(self):
+        stages=[{**self.t["stages"][0],"web_query":"Stage query"},self.t["stages"][1]]
+        stages=[{k:v for k,v in x.items() if k in {"agent_id","model_profile","instruction","call_budget","web_query"}} for x in stages]
+        t=w.create_template(self.store,self.registry,"Stage",stages)
+        s=sched.create(self.store,self.registry,self.providers,t["id"],"Synthetic","SYNTHETIC",15,2)
+        self.assertIn("search",s["pins"])
+        self.enable(s);sched.tick(self.store,self.registry,self.providers)
+        r=w.detail(self.store,self.row()["last_run_id"])
+        self.assertEqual(r["evidence"]["stages"]["0"]["web"]["results"][0]["source"],"W101")
+    def test_research_bound_and_missing_docs(self):
+        with self.assertRaises(Conflict): w.research_plan([{"rag_query":"query"}],[],None)
+        with self.assertRaises(Conflict): w.research_plan([{"rag_query":"a","web_query":"b"}]*3,["id"],"shared")

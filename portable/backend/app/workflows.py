@@ -80,13 +80,17 @@ def create_template(store,registry,name,stages,parent_id=None):
             version=latest+1
         snapshot=[]
         for i,stage in enumerate(stages):
-            if set(stage)-{'auto_checks','depends_on'}!={"agent_id","model_profile","instruction","call_budget"}:
+            if set(stage)-{'auto_checks','depends_on','rag_query','web_query'}!={"agent_id","model_profile","instruction","call_budget"}:
                 raise Conflict("Invalid workflow stage")
             checks=stage.get("auto_checks",[])
             if not isinstance(checks,list) or len(checks)>10 or any(not isinstance(c,dict) or set(c)!={"operator","text"} or c["operator"] not in {"contains","not_contains"} or not isinstance(c["text"],str) or not 1<=len(c["text"].strip())<=200 for c in checks):
                 raise Conflict("Invalid automatic handoff rules")
             if checks and i==len(stages)-1:
                 raise Conflict("Final step always requires human approval")
+            for field in ("rag_query","web_query"):
+                query=stage.get(field)
+                if query is not None and (not isinstance(query,str) or not 1<=len(query.strip())<=500):
+                    raise Conflict("Stage research query must contain 1–500 characters")
             instruction=stage["instruction"]
             budget=stage["call_budget"]
             if not isinstance(instruction,str) or not 1<=len(instruction.strip())<=2000 or type(budget) is not int or not 1<=budget<=3:
@@ -137,6 +141,15 @@ def runs(store):
             FROM workflow_runs r JOIN workflow_templates t ON t.id=r.template_id
             ORDER BY r.created DESC LIMIT 100""")]
 
+def research_plan(stages,document_ids,search_query):
+    rag=any(s.get("rag_query") for s in stages)
+    web=any(s.get("web_query") for s in stages)
+    if rag and not document_ids: raise Conflict("Stage RAG requires selected documents")
+    # Shared retrieval is still available to steps that do not override it.
+    count=int(bool(document_ids))+int(bool(search_query))+sum(bool(s.get("rag_query"))+bool(s.get("web_query")) for s in stages)
+    if count>6: raise Conflict("Maximum six research operations per workflow start")
+    return bool(document_ids),bool(search_query or web)
+
 def start(store,registry,template_id,objective,data_class,document_ids=(),search_query=None,providers=None,schedule_claim=None):
     if not isinstance(objective,str) or not 1<=len(objective.strip())<=4000 or data_class not in {"PUBLIC","SYNTHETIC"}:
         raise Conflict("Objective and allowed data class required")
@@ -157,22 +170,42 @@ def start(store,registry,template_id,objective,data_class,document_ids=(),search
             raise Conflict("Maximum 20 active workflows")
         if document_ids and not all(knowledge.allowed(db,s["agent_id"],document_ids) for s in stages):
             raise Conflict("Every workflow agent must have grants for all shared documents")
+    need_rag,need_web=research_plan(stages,document_ids,search_query)
+    if (need_rag or need_web) and providers is None: raise Conflict("Provider registry unavailable")
     evidence=None
-    if document_ids or search_query:
+    if need_rag or need_web:
         evidence={"knowledge":None,"web":None}
+        # Resolve selected profiles once per start, so an operator switch cannot mix them.
+        profile=providers.resolve(store,"search") if need_web else None
+        if profile and (profile["provider"]=="disabled" or profile["provider"]=="mock" and stages[0]["mode"]!="mock"):
+            raise Conflict("Selected search profile is disabled or incompatible")
+        index=providers.index(store) if need_rag else None
         if document_ids:
-            index=providers.index(store)
             sources=knowledge.search(store,index,stages[0]["agent_id"],list(document_ids),objective)
             if not sources: raise Conflict("No matching workflow document source")
             evidence["knowledge"]={"document_ids":list(document_ids),"embedding":index.identity,
                                    "data_class":data_class,"sources":sources}
         if search_query:
-            profile=providers.resolve(store,"search")
-            if profile["provider"]=="mock" and stages[0]["mode"]!="mock":
-                raise Conflict("Mock search cannot be sent to a live workflow")
             result=websearch.search(store,search_query,data_class,profile)
             if not result["results"]: raise Conflict("No workflow web results")
             evidence["web"]=result
+        overrides={}
+        for i,stage in enumerate(stages):
+            local={}
+            if stage.get("rag_query"):
+                query=stage["rag_query"]
+                sources=knowledge.search(store,index,stage["agent_id"],list(document_ids),query)
+                if not sources: raise Conflict("No matching stage document source")
+                # Distinct IDs across the run; predecessor citations cannot silently alias new sources.
+                sources=[{**s,"source":"S"+str(100+10*i+j)} for j,s in enumerate(sources,1)]
+                local["knowledge"]={"document_ids":list(document_ids),"embedding":index.identity,
+                                    "data_class":data_class,"query":query,"sources":sources}
+            if stage.get("web_query"):
+                result=websearch.search(store,stage["web_query"],data_class,profile)
+                if not result["results"]: raise Conflict("No stage web results")
+                local["web"]={**result,"results":[{**s,"source":"W"+str(100+10*i+j)} for j,s in enumerate(result["results"],1)]}
+            if local: overrides[str(i)]=local
+        if overrides: evidence["stages"]=overrides
     now=time.time();rid=uuid.uuid4().hex
     with store.connection(True) as db:
         t=db.execute("SELECT * FROM workflow_templates WHERE id=?",(template_id,)).fetchone()
@@ -265,7 +298,8 @@ def advance(store,registry):
                         VALUES(?,?,?,'agent',?,?,?,?,?,'queued',?,?,?,?,?,?,?)""",
                         (jid,(run["name"]+" · "+str(seq+1)+" / "+str(len(stages)))[:100],requirement,stage["agent_id"],
                          model.mode,model.model,model.fingerprint,SKILL_VERSION,now,now,stage["call_budget"],model.profile_id,context,
-                         canonical(docs) if docs else None,canonical(evidence["web"]) if evidence.get("web") else None))
+                         canonical(evidence.get("stages",{}).get(str(seq),{}).get("knowledge",docs)) if docs else None,
+                         canonical(evidence.get("stages",{}).get(str(seq),{}).get("web",evidence.get("web"))) if evidence.get("stages",{}).get(str(seq),{}).get("web",evidence.get("web")) else None))
                     db.execute("INSERT INTO phases(job_id,seq,code,status) VALUES(?,0,'RUN','queued')",(jid,))
                     db.execute("INSERT INTO workflow_steps VALUES(?,?,?,?)",(rid,seq,jid,now))
                     db.execute("UPDATE workflow_runs SET cursor=MAX(cursor,?),updated=? WHERE id=?",(seq,now,rid))
