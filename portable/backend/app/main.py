@@ -10,7 +10,7 @@ from .store import Store, Conflict
 from .fleet import schedules, create_schedule, set_enabled, metrics
 from .catalog import SKILLS, SKILL_VERSION, MAX_ATTEMPTS
 from . import tools_gateway as gateway
-from . import workflows,knowledge,routing,websearch,quality
+from . import workflows,knowledge,routing,websearch,quality,engineering
 from .vector_index import Qdrant,Embedder
 import base64
 import binascii
@@ -144,6 +144,14 @@ class QualityRunBody(BaseModel):
     use_judge: bool=Field(default=False,strict=True)
     model_profile: str | None=None
 
+class EngineeringReleaseBody(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    agent_id: AssetId
+    evidence_id: AssetId
+    skill_ids: list[AssetId]=Field(default_factory=list,max_length=5)
+    change_summary: str=Field(min_length=1,max_length=2000)
+    data_class: Literal["PUBLIC","SYNTHETIC"]
+
 class ReviewBody(BaseModel):
     model_config=ConfigDict(extra="forbid", str_strip_whitespace=True)
     decision: Literal["approve","reject"]
@@ -166,8 +174,9 @@ def create_app(settings=None):
         routing.init(store)
         websearch.init(store)
         quality.init(store)
+        engineering.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="0.8.0",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="0.9.0",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -200,6 +209,22 @@ def create_app(settings=None):
         try: return fn()
         except (Conflict,KeyError,ValueError): raise
         except Exception: raise HTTPException(503,"Knowledge index or embedding provider unavailable")
+
+    @app.get("/api/engineering/releases",dependencies=protected)
+    def engineering_releases():
+        return engineering.list_releases(store)
+
+    @app.post("/api/engineering/releases",status_code=201,dependencies=protected)
+    def engineering_create(body:EngineeringReleaseBody):
+        return translate(lambda:engineering.create(store,**body.model_dump()))
+
+    @app.post("/api/engineering/releases/{rid}/review",dependencies=protected)
+    def engineering_review(rid:str,body:ReviewBody):
+        return translate(lambda:engineering.review(store,rid,body.digest,body.decision,body.note))
+
+    @app.get("/api/engineering/releases/{rid}/package",dependencies=protected)
+    def engineering_package(rid:str):
+        return translate(lambda:engineering.package(store,rid))
 
     @app.get("/api/quality/suites",dependencies=protected)
     def quality_suites():
