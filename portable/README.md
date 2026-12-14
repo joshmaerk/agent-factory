@@ -100,6 +100,23 @@ The Model Routing screen now independently selects the five chat roles, an embed
 
 Never commit actual credentials. Endpoint and secret creation is still a local administrator operation, not a browser action. API receives search/embedding keys; chat keys remain worker-side. Save selections in the UI; no container restart for switching existing profiles. Explicit selections are pinned to metadata fingerprints and fail closed if the profile changes or disappears. Re-select explicitly after administrator changes. New searches store provider profile and fingerprint; RAG uses a single selected index for each operation. Existing document vectors remain in their original embedding collection; switch back or reimport to use another model. A compatible endpoint/model identifier is not proof of actual model identity; no automatic semantic migration or live-provider verification.
 
+## V1.0 RC1 offline backup and restore
+Back up both persistent volumes together before upgrades. Single operator only: ensure no other process writes to these volumes; stop the stack first. No automatic deletion or restart.
+
+    cd portable
+    docker compose stop web worker api qdrant
+    python scripts/backup-restore.py backup backups/factory-2026.tar.gz
+    python scripts/backup-restore.py verify backups/factory-2026.tar.gz
+    docker compose up -d
+
+To recover, stop the original project and restore into a NEW empty Compose project:
+
+    docker compose stop web worker api qdrant
+    python scripts/backup-restore.py restore backups/factory-2026.tar.gz --project factory-recovery
+    docker compose -p factory-recovery up -d --build web worker api qdrant
+
+The wrapper refuses running projects; restore refuses nonempty volumes and the default project. Offline helper has no network and no provider credentials. Archives include SQLite and Qdrant storage, file hashes, ownership and permissions; SQLite quick_check is run. Existing archive names are never overwritten. The archive is not encrypted or authenticated; keep backups outside public Git, protect them at rest, and back up local .env separately using secure storage. Restore requires compatible application/Qdrant versions and matching local provider configuration. Do not start the old and recovered stack on the same host port. No automatic deletion of failed partial restore volumes; inspect and remove only the explicitly created recovery project if necessary. Maximum 10 GiB of expanded file data, 100000 entries. The offline maintenance container runs as root only to preserve volume file ownership. PostgreSQL migration, remote backups, encryption and scheduled backups remain separate work.
+
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`
 With mock stack running, export the same FACTORY_TOKEN locally and run `python scripts/smoke.py`. CI builds the images, runs unit tests and the mock API smoke test. Do not interpret that as real model evaluation.

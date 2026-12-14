@@ -38,3 +38,6 @@ Role-specific chat model routing, configurable embedding and web search backends
 
 ### V0.9 increment
 Evidence-bound release gate for agent/skill packages, exact regression evidence, immutable review snapshot, local staging and GitHub Copilot handoff. Remaining: scoped GitHub App draft-PR integration, isolated executable-code sandbox, automated benchmarks, signed releases, runtime promotion/rollback, production hardening and real model validation.
+
+### V1.0 RC1 operations increment
+UI selection of allowlisted search/embedding profiles, offline dual-volume backup/restore and integrity checks. Remaining: PostgreSQL migration, encrypted/remote backups, dependency and image security scanning, lockfiles, real provider and host validation, workflow-integrated research/RAG, multiuser identity and deployment review.

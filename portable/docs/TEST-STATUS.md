@@ -36,3 +36,5 @@ V0.8 final run 49359797986 passed all 61 tests, API/Office/browser smoke. V0.9 a
 Release review displays full skill text and deterministic evidence, not just revision identifiers. Browser/API verification pending latest commit.
 
 V0.9 final run 49362625401 passed all 67 tests and browser export. V1.0 RC1 adds six provider selection tests and API/browser checks; latest CI required. Live providers still untested.
+
+RC1 adds three backup tests and an actual Compose cold backup/restore smoke into a separate ephemeral project; restored SQLite release records and Qdrant retrieval checked. New CI required. Archive encryption and live host migration not validated.

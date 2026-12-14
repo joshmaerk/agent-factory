@@ -3,6 +3,7 @@
 ## 1.0.0-rc.1 — operator provider selection
 - Select independent embedding and search profiles in the UI from locally allowlisted configurations.
 - Persistent fingerprint-bound selection, search provenance and offline profiles; no secrets or arbitrary endpoints in browser.
+- Offline SQLite/Qdrant backup and restore into empty recovery volumes; manifest checksums and restore smoke.
 
 ## 0.9.0 — evidence-bound engineering releases
 - Exact agent and skill revision evidence, human-approved regression job, deterministic quality gate, immutable release snapshot and separate human release approval.

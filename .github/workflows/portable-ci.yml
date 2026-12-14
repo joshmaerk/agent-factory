@@ -50,6 +50,8 @@ jobs:
           name: portable-ui-screenshots
           path: portable/screenshots/*.png
           retention-days: 7
+      - name: Cold backup and restore smoke
+        run: python3 scripts/backup-restore-smoke.py
       - name: Stop ephemeral stack
         if: always()
         run: docker compose down -v

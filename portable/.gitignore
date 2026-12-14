@@ -9,3 +9,7 @@ node_modules/
 dist/
 
 screenshots/
+
+backups/
+*.tar.gz
+*.tar.gz.partial

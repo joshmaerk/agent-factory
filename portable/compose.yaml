@@ -1,5 +1,16 @@
 name: portable-agent-factory
 services:
+  maintenance:
+    profiles: ["maintenance"]
+    build: ./backend
+    user: "0:0"
+    entrypoint: ["python","-m","app.backup"]
+    network_mode: none
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - factory-data:/data
+      - factory-vectors:/vectors
+      - ${FACTORY_BACKUP_DIR:-./backups}:/backup
   qdrant:
     image: qdrant/qdrant:v1.18.3
     volumes:
