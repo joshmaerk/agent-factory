@@ -30,5 +30,3 @@ python -m unittest discover -s tests -v
 python factory.py validate examples/demo-report-agent
 ```
 Die Root-CI führt diese Offline-Prüfungen aus. Der wöchentliche Schedule enthält **keinen KI-Agentenaufruf**. Native SDK-, PAC-, Cloud- und Tenant-Tests sind nicht Bestandteil der lokalen Baseline. Keine Dataverse-Credentials in GitHub hinterlegen, bis eine separate sichere Pipeline genehmigt ist.
-
-> **Importstatus:** Teilimport. Die vollständige V0.3 Public Edition enthält 103 Dateien; fehlende Quell- und Testdateien müssen noch übernommen werden.

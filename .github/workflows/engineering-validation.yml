@@ -1,0 +1,39 @@
+name: Engineering validation
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: engineering-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2 verified compatibility baseline; review enterprise policy
+        with:
+          persist-credentials: false
+      - name: Validate repository structure and local secret heuristics
+        run: python3 engineering/check_repo.py --tracked
+      - name: Engineering checks tests
+        run: python3 -m unittest discover -s engineering/tests -v
+      - name: Factory V0.2 tests
+        working-directory: AgentFactory-V02-Handoff
+        run: python3 -m unittest discover -s tests -v
+      - name: Factory V0.1 tests and example validation
+        working-directory: AgentFactory-V02-Handoff/factory-core-v0.1
+        run: |
+          python3 factory.py check
+          python3 -m unittest discover -s tests -v
+          python3 factory.py validate examples/demo-report-agent
+      - name: Document scope
+        if: always()
+        run: |
+          echo '## Offline engineering validation' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Review individual check and test results. No AI maintenance agent, external vulnerability scan, Solution Checker, deployment or live Dataverse test was executed.' >> "$GITHUB_STEP_SUMMARY"
