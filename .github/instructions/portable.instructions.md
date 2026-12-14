@@ -1,4 +1,5 @@
 ---
+name: Portable engineering
 description: Portable Agent Factory engineering standards
 applyTo: "portable/**"
 ---

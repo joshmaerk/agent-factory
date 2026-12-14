@@ -16,9 +16,13 @@ jobs:
         working-directory: portable
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Configure ephemeral mock environment
         run: |
-          echo "FACTORY_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          token=$(openssl rand -hex 32)
+          echo "::add-mask::$token"
+          echo "FACTORY_TOKEN=$token" >> "$GITHUB_ENV"
           echo "FACTORY_PROVIDER=mock" >> "$GITHUB_ENV"
       - name: Build
         run: docker compose build

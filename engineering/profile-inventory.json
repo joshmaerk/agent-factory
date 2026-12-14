@@ -66,6 +66,29 @@
       "read",
       "search",
       "edit"
+    ],
+    "portable-engineering-lead": [
+      "read",
+      "search",
+      "edit"
+    ],
+    "portable-backend-engineer": [
+      "read",
+      "search",
+      "edit",
+      "execute"
+    ],
+    "portable-frontend-engineer": [
+      "read",
+      "search",
+      "edit",
+      "execute"
+    ],
+    "portable-platform-engineer": [
+      "read",
+      "search",
+      "edit",
+      "execute"
     ]
   },
   "instructions": [
@@ -82,7 +105,8 @@
     "copilot-config",
     "dataverse",
     "flows-runtime",
-    "quality-tests"
+    "quality-tests",
+    "portable"
   ],
   "skills": [
     "engineering-plan",
