@@ -44,3 +44,5 @@ RC1 run 49366653785: build, provider unit/API and Office smoke passed; browser s
 RC1 backup run 49366990447: 75/76 tests passed; backup roundtrip rejected original TarInfo mode including file-type bits. Normalize to ordinary rwx bits before writing manifest, intentionally stripping special bits. Rerun required.
 
 RC1 final run 49367459720 completed successfully, including cold backup/recovery. RC2 adds shared-source workflow API/browser coverage, downstream ACL rejection and separate security audit. Pending current CI evidence; no live provider/host or PostgreSQL validation.
+
+Added local operations smoke: no configuration overwrite, private token file, quiet Compose validation and read-only migration inventory. Container scanner writes reports through host stdout, not a writable host directory inside scanner.

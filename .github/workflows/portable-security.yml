@@ -58,11 +58,10 @@ jobs:
           for image in api web qdrant; do
             docker run --rm --cap-drop=ALL --security-opt=no-new-privileges \
               -v "$RUNNER_TEMP/factory-images:/images:ro" \
-              -v "$PWD/security-reports:/reports" \
               -v factory-scan-cache:/root/.cache/ \
               ghcr.io/aquasecurity/trivy:0.76.1 image --input "/images/$image.tar" \
               --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
-              --format json --output "/reports/$image.json" || status=1
+              --format json > "security-reports/$image.json" || status=1
           done
           exit "$status"
       - name: Upload container reports
