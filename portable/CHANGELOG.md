@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-rc.2 — workflow research and operations
+- Shared permissioned RAG and web research snapshot at explicit workflow start, stable evidence across stages.
+- Local deployment helper, separate dependency/container audit CI and read-only SQLite migration inventory. PostgreSQL runtime not implemented.
+
 ## 1.0.0-rc.1 — operator provider selection
 - Select independent embedding and search profiles in the UI from locally allowlisted configurations.
 - Persistent fingerprint-bound selection, search provenance and offline profiles; no secrets or arbitrary endpoints in browser.

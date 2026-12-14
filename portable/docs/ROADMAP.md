@@ -41,3 +41,6 @@ Evidence-bound release gate for agent/skill packages, exact regression evidence,
 
 ### V1.0 RC1 operations increment
 UI selection of allowlisted search/embedding profiles, offline dual-volume backup/restore and integrity checks. Remaining: PostgreSQL migration, encrypted/remote backups, dependency and image security scanning, lockfiles, real provider and host validation, workflow-integrated research/RAG, multiuser identity and deployment review.
+
+### RC2
+Shared research on workflow start, local deployment helper, separate dependency and image audit, SQLite migration inventory. Remaining: PostgreSQL runtime/cutover, lockfiles, digest pinning, independent security review, workflow schedules and real provider/host validation.

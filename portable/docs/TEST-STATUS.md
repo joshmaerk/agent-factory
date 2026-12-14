@@ -42,3 +42,5 @@ RC1 adds three backup tests and an actual Compose cold backup/restore smoke into
 RC1 run 49366653785: build, provider unit/API and Office smoke passed; browser selector timed out finding the exact implicit label. Added explicit accessible names and role selectors; recovery smoke now also runs if Office integration passed but browser fails. Rerun required.
 
 RC1 backup run 49366990447: 75/76 tests passed; backup roundtrip rejected original TarInfo mode including file-type bits. Normalize to ordinary rwx bits before writing manifest, intentionally stripping special bits. Rerun required.
+
+RC1 final run 49367459720 completed successfully, including cold backup/recovery. RC2 adds shared-source workflow API/browser coverage, downstream ACL rejection and separate security audit. Pending current CI evidence; no live provider/host or PostgreSQL validation.

@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 1.0 RC1
+# Portable Agent Factory — MVP 1.0 RC2
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -116,6 +116,13 @@ To recover, stop the original project and restore into a NEW empty Compose proje
     docker compose -p factory-recovery up -d --build web worker api qdrant
 
 The wrapper refuses running projects; restore refuses nonempty volumes and the default project. Offline helper has no network and no provider credentials. Archives include SQLite and Qdrant storage, file hashes, ownership and ordinary rwx permissions (no setuid/setgid); SQLite quick_check is run. Existing archive names are never overwritten. The archive is not encrypted or authenticated; keep backups outside public Git, protect them at rest, and back up local .env separately using secure storage. Restore requires compatible application/Qdrant versions and matching local provider configuration. Do not start the old and recovered stack on the same host port. No automatic deletion of failed partial restore volumes; inspect and remove only the explicitly created recovery project if necessary. Maximum 10 GiB of expanded file data, 100000 entries. The offline maintenance container runs as root only to preserve volume file ownership. PostgreSQL migration, remote backups, encryption and scheduled backups remain separate work.
+
+## V1.0 RC2 local deployment and workflow research
+Run from portable: python scripts/deploy.py init (new installation only), then python scripts/deploy.py check, then python scripts/deploy.py start. Use status or stop for operations. Existing .env is never overwritten; stop preserves volumes. Back up before upgrading. No live provider connection or remote deployment is performed by this assistant.
+
+At explicit workflow start optionally select documents granted to every stage and a web query. A single RAG retrieval (up to five chunks) and a single configured search request are stored as shared evidence, reused by all stages. Source IDs remain stable. Document grants are checked before retrieval, again before run creation, before each child job and at worker claim. Mock web results cannot enter live workflows. No background research, dynamic tool execution, per-stage research or scheduled workflows yet. External provider requests are outside chat call budgets. Evidence snapshots remain in history even after grant revocation.
+
+Separate Portable Security Audit CI checks Python dependencies (pip-audit), npm dependencies (npm audit), and high/critical container vulnerabilities (Trivy image archives). Security findings or scanner errors fail the scan job; reports are downloadable in Actions, not a proof of safety. Dependencies are resolved at scan/build time until committed lockfiles are introduced. No production credentials are used. Image tags are not yet immutable digest pins. PostgreSQL remains design-only: see docs/POSTGRESQL-MIGRATION.md and scripts/migration-assessment.py for the read-only inventory.
 
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`

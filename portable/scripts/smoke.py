@@ -228,3 +228,15 @@ for i in range(2):
     first=step["job_id"]
     api("jobs/"+step["job_id"]+"/review","POST",{"decision":"approve","digest":step["approval_digest"],"note":"CI shared sources"})
 print("PASS: workflow shared RAG and web snapshot, stable citations, approval handoff")
+
+# Permission must cover every workflow agent, including downstream recipients.
+other=next(a for a in api("agents") if a["id"]!=agent["id"] and a["mode"]=="mock")
+tpl=api("workflow-templates","POST",{"name":"CI permission workflow","stages":[
+    {"agent_id":agent["id"],"model_profile":"default","instruction":"Analyze","call_budget":1},
+    {"agent_id":other["id"],"model_profile":"default","instruction":"Review","call_budget":1}]})
+api("knowledge/grants","POST",{"agent_id":other["id"],"document_id":doc["id"],"enabled":False})
+try:
+    api("workflow-runs","POST",{"template_id":tpl["id"],"objective":"Umsatz Revenue","data_class":"SYNTHETIC","document_ids":[doc["id"]]})
+    raise AssertionError("Downstream agent without grant accepted")
+except urllib.error.HTTPError as ex: assert ex.code==409
+print("PASS: downstream workflow document permission enforced")

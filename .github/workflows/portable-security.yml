@@ -1,0 +1,74 @@
+name: Portable Security Audit
+on:
+  pull_request:
+    paths:
+      - 'portable/**'
+      - '.github/workflows/portable-security.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Audit resolved Python dependencies
+        run: |
+          mkdir -p security-reports
+          python3 -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install pip-audit==2.10.0
+          "$RUNNER_TEMP/audit/bin/pip-audit" -r portable/backend/requirements.txt --format json --output security-reports/python.json
+      - name: Audit resolved JavaScript dependencies
+        if: always()
+        working-directory: portable/frontend
+        run: |
+          mkdir -p ../../security-reports
+          npm install --package-lock-only --ignore-scripts --no-audit
+          npm audit --audit-level=high --json > ../../security-reports/javascript.json
+      - name: Upload dependency reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dependency-audit
+          path: security-reports/*.json
+          retention-days: 7
+  container-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and collect images without credentials
+        run: |
+          mkdir -p "$RUNNER_TEMP/factory-images" security-reports
+          docker build -t factory-api:scan portable/backend
+          docker build -t factory-web:scan portable/frontend
+          docker pull qdrant/qdrant:v1.18.3
+          docker save -o "$RUNNER_TEMP/factory-images/api.tar" factory-api:scan
+          docker save -o "$RUNNER_TEMP/factory-images/web.tar" factory-web:scan
+          docker save -o "$RUNNER_TEMP/factory-images/qdrant.tar" qdrant/qdrant:v1.18.3
+      - name: Scan image archives
+        run: |
+          # No Docker socket, checkout, GitHub token or application secrets in scanner.
+          status=0
+          for image in api web qdrant; do
+            docker run --rm --cap-drop=ALL --security-opt=no-new-privileges \
+              -v "$RUNNER_TEMP/factory-images:/images:ro" \
+              -v "$PWD/security-reports:/reports" \
+              -v factory-scan-cache:/root/.cache/ \
+              ghcr.io/aquasecurity/trivy:0.76.1 image --input "/images/$image.tar" \
+              --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+              --format json --output "/reports/$image.json" || status=1
+          done
+          exit "$status"
+      - name: Upload container reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: container-audit
+          path: security-reports/*.json
+          retention-days: 7
