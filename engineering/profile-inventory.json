@@ -1,0 +1,96 @@
+{
+  "agents": {
+    "engineering-lead": [
+      "read",
+      "search"
+    ],
+    "solution-architect": [
+      "read",
+      "search",
+      "edit"
+    ],
+    "dataverse-engineer": [
+      "read",
+      "search",
+      "edit",
+      "execute"
+    ],
+    "copilot-engineer": [
+      "read",
+      "search",
+      "edit",
+      "execute"
+    ],
+    "automation-engineer": [
+      "read",
+      "search",
+      "edit",
+      "execute"
+    ],
+    "power-apps-engineer": [
+      "read",
+      "search",
+      "edit",
+      "execute"
+    ],
+    "devops-engineer": [
+      "read",
+      "search",
+      "edit",
+      "execute"
+    ],
+    "security-reviewer": [
+      "read",
+      "search"
+    ],
+    "qa-engineer": [
+      "read",
+      "search",
+      "edit",
+      "execute"
+    ],
+    "code-reviewer": [
+      "read",
+      "search"
+    ],
+    "documentation-maintainer": [
+      "read",
+      "search",
+      "edit"
+    ],
+    "dependency-auditor": [
+      "read",
+      "search"
+    ],
+    "release-manager": [
+      "read",
+      "search",
+      "edit"
+    ]
+  },
+  "instructions": [
+    "python",
+    "powershell",
+    "csharp",
+    "javascript-typescript",
+    "powerfx",
+    "json",
+    "xml-solution",
+    "github-actions",
+    "yaml",
+    "markdown",
+    "copilot-config",
+    "dataverse",
+    "flows-runtime",
+    "quality-tests"
+  ],
+  "skills": [
+    "engineering-plan",
+    "update-readme",
+    "security-review",
+    "dependency-review",
+    "quality-gate",
+    "release-readiness",
+    "weekly-maintenance"
+  ]
+}

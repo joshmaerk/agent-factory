@@ -1,0 +1,6 @@
+# Vorlage: echte GitHub-Teams einsetzen und Berechtigungen prüfen; erst dann als .github/CODEOWNERS aktivieren.
+# * @ORG/ENGINEERING
+# /.github/ @ORG/DEVSECOPS
+# /AgentFactory/ @ORG/POWER-PLATFORM
+# /AgentFactory-V02-Handoff/config/ @ORG/POWER-PLATFORM @ORG/SECURITY
+# /AgentFactory-V02-Handoff/runtime/ @ORG/ENGINEERING @ORG/SECURITY

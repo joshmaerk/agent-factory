@@ -1,0 +1,15 @@
+# Referenzen (14.12.2026 geprüft)
+- GitHub Custom Agent Profiles: https://docs.github.com/en/copilot/reference/custom-agents-configuration
+- VS Code Custom Agent Reference: https://code.visualstudio.com/docs/agents/reference/custom-agent-file-reference
+- VS Code Instructions: https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference
+- VS Code Skills: https://code.visualstudio.com/docs/agents/reference/agent-skills-reference
+- Copilot Harness Migration: https://code.visualstudio.com/docs/agent-customization/migrate-customizations
+- GitHub Actions Secure Use: https://docs.github.com/en/actions/reference/security/secure-use
+- GitHub Schedule: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+- Microsoft ALM: https://learn.microsoft.com/en-us/power-platform/alm/basics-alm
+- Microsoft Copilot Studio ALM: https://learn.microsoft.com/microsoft-copilot-studio/guidance/alm
+- Microsoft solution-aware flows: https://learn.microsoft.com/en-us/power-automate/guidance/coding-guidelines/understand-benefits-solution-aware-flows
+- Microsoft secure development: https://learn.microsoft.com/en-us/power-platform/well-architected/security/secure-development-lifecycle
+- Microsoft Solution Checker: https://learn.microsoft.com/en-us/powerapps/maker/common-data-service/use-powerapps-checker
+- Dataverse SDK/skills: https://github.com/microsoft/Dataverse-skills
+- Verified checkout 4.2.2 commit (compatibility baseline, not latest): https://github.com/actions/checkout/commit/11bd71901bbe5b1630ceea73d27597364c9af683
