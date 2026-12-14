@@ -32,3 +32,6 @@ Versioned linear templates, human-gated structured handoff, durable orchestratio
 
 ### V0.7 knowledge increment
 Six text-extraction formats, private Qdrant, lexical or optional local Ollama vectors, per-agent/document permissions, explicit search and RAG jobs with source snapshots. Remaining: real embedding evaluation, larger-file indexing jobs, parser isolation, OCR/chart extraction, source deletion/reindex, workflow/scheduler retrieval, independent grounding evaluations and backup/restore.
+
+### V0.8 increment
+Role-specific chat model routing, configurable embedding and web search backends, manual web research, reusable quality suites, comparative results and advisory judge. Remaining: native search-model APIs, query rewrite/rerank, per-factory-phase routing, semantic RAG evaluation, golden task execution, mandatory release gates, global cost accounting and real provider validation.

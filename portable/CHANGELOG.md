@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 — model routing and quality center
+- Persisted role defaults for factory, agent, RAG, search synthesis and evaluator; explicit override and model fingerprint binding.
+- Configurable compatible embedding API, Brave/SearXNG web search, source snapshots and manual synthesis.
+- Reusable literal quality suites, result scorecards, citation checks and optional one-shot advisory LLM judge.
+
 ## 0.7.0 — Knowledge Base and RAG
 - Qdrant container, collection/document registry, six document formats including XLSX and PPTX with source locators.
 - Local lexical vectors by default, optional Ollama embeddings, document grants and explicit per-job retrieval snapshots.

@@ -130,3 +130,30 @@ j=api("knowledge/jobs","POST",{**q,"title":"CI RAG","data_class":"SYNTHETIC","mo
 r=wait(j)
 assert r["knowledge_context"]["sources"][0]["document_id"]==doc["id"] and "[S1]" in r["phases"][0]["output"]["content"]
 print("PASS: real Qdrant indexing, grants, retrieval and RAG source snapshot")
+
+# Role defaults apply to new requests, not previously pinned jobs.
+routes=api("routing")["routes"]
+if any(p["id"]=="ci-demo" for p in api("models")):
+    custom={**routes,"factory":"ci-demo","agent":"ci-demo","rag":"ci-demo","search":"ci-demo","evaluation":"ci-demo"}
+    assert api("routing","POST",{"routes":custom})==custom
+    try:
+        job=api("jobs","POST",{"title":"Role route","requirement":"Synthetic","agent_id":agent["id"],"data_class":"SYNTHETIC"})
+        assert wait(job)["model_profile"]=="ci-demo"
+        suite=api("quality/suites","POST",{"name":"CI quality","criteria":[{"operator":"contains","text":"DEMO"}],"rubric":"Test rubric"})
+        e=api("quality/runs","POST",{"suite_id":suite["id"],"job_id":job["id"],"use_judge":True})
+        for _ in range(30):
+            e=next(x for x in api("quality/runs") if x["id"]==e["id"])
+            if e["status"]=="done": break
+            assert e["status"] not in {"unknown","failed"}
+            time.sleep(1)
+        else: raise RuntimeError("Quality timeout")
+        assert e["checks"][0]["passed"] and e["model_profile"]=="ci-demo" and e["judge"]["score"] is None
+        if api("routing")["search"]["provider"]=="mock":
+            sr=api("web-search","POST",{"query":"Synthetic web query","data_class":"SYNTHETIC"})
+            j=api("web-search/jobs","POST",{"search_id":sr["id"],"agent_id":agent["id"]})
+            d=wait(j)
+            assert d["model_profile"]=="ci-demo" and d["web_context"]["provider"]=="mock"
+            assert "[W1]" in d["phases"][0]["output"]["content"]
+        print("PASS: role defaults, web search snapshot, independent quality profile")
+    finally:
+        api("routing","POST",{"routes":routes})

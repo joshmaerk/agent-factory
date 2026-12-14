@@ -24,6 +24,7 @@ jobs:
           echo "::add-mask::$token"
           echo "FACTORY_TOKEN=$token" >> "$GITHUB_ENV"
           echo "FACTORY_PROVIDER=mock" >> "$GITHUB_ENV"
+          echo "SEARCH_PROVIDER=mock" >> "$GITHUB_ENV"
           echo 'MODEL_PROFILES_JSON=[{"id":"ci-demo","mode":"mock"}]' >> "$GITHUB_ENV"
       - name: Build
         run: docker compose build
