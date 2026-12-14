@@ -1,6 +1,6 @@
 fastapi==0.162.6
 uvicorn==0.48.0
-mcp==1.26.0
+mcp==1.30.0
 pypdf==7.3.1
 openpyxl==3.1.5
 python-docx==1.2.0

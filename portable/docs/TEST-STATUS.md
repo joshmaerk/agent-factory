@@ -46,3 +46,5 @@ RC1 backup run 49366990447: 75/76 tests passed; backup roundtrip rejected origin
 RC1 final run 49367459720 completed successfully, including cold backup/recovery. RC2 adds shared-source workflow API/browser coverage, downstream ACL rejection and separate security audit. Pending current CI evidence; no live provider/host or PostgreSQL validation.
 
 Added local operations smoke: no configuration overwrite, private token file, quiet Compose validation and read-only migration inventory. Container scanner writes reports through host stdout, not a writable host directory inside scanner.
+
+RC2 initial workflow CI 49368803797 passed 76 tests, shared-source workflow, browser and cold recovery. First dependency audit 49369191235 reported 11 advisory records (including duplicates) for mcp 1.26.0; npm reported 0 vulnerabilities. Upgrade MCP to 1.30.0, listed as fixed for all reported advisory records, and rerun full SDK protocol and vulnerability scans. Not a security clearance.
