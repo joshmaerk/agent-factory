@@ -6,7 +6,7 @@ from .store import Store, Conflict
 from .provider import generate
 from .fleet import enqueue_due
 from . import tools_gateway as gateway
-from . import workflows
+from . import workflows,knowledge
 
 def tick(store, settings):
     enqueue_due(store,settings)
@@ -30,6 +30,7 @@ def main():
     store.init()
     gateway.init(store)
     workflows.init(store)
+    knowledge.init(store)
     tools=gateway.ToolRegistry.load(worker=True)
     while True:
         try:

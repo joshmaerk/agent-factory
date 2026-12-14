@@ -1,5 +1,11 @@
 name: portable-agent-factory
 services:
+  qdrant:
+    image: qdrant/qdrant:v1.18.3
+    volumes:
+      - factory-vectors:/qdrant/storage
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
   api:
     build: ./backend
     environment:
@@ -10,6 +16,12 @@ services:
       MODEL_BASE_URL: ${MODEL_BASE_URL:-}
       MODEL_PROFILES_JSON: ${MODEL_PROFILES_JSON:-[]}
       MCP_TOOLS_JSON: ${MCP_TOOLS_JSON:-[]}
+      RAG_EMBEDDING_MODE: ${RAG_EMBEDDING_MODE:-lexical}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - qdrant
     volumes:
       - factory-data:/data
     healthcheck:
@@ -52,3 +64,4 @@ services:
     security_opt: ["no-new-privileges:true"]
 volumes:
   factory-data:
+  factory-vectors:

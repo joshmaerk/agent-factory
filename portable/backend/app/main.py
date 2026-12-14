@@ -10,7 +10,10 @@ from .store import Store, Conflict
 from .fleet import schedules, create_schedule, set_enabled, metrics
 from .catalog import SKILLS, SKILL_VERSION, MAX_ATTEMPTS
 from . import tools_gateway as gateway
-from . import workflows
+from . import workflows,knowledge
+from .vector_index import Qdrant
+import base64
+import binascii
 
 AssetId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
 
@@ -83,6 +86,36 @@ class WorkflowStartBody(BaseModel):
     objective: str=Field(min_length=1,max_length=4000)
     data_class: Literal["SYNTHETIC","PUBLIC"]
 
+DocId = Annotated[str, Field(pattern=r"^[a-f0-9-]{36}$")]
+
+class CollectionBody(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    name: str=Field(min_length=1,max_length=100)
+
+class DocumentBody(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    collection_id: AssetId
+    name: str=Field(min_length=1,max_length=200)
+    content_base64: str=Field(min_length=1,max_length=5592408)
+    data_class: Literal["PUBLIC","SYNTHETIC"]
+
+class KnowledgeGrantBody(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    agent_id: AssetId
+    document_id: DocId
+    enabled: bool=Field(strict=True)
+
+class KnowledgeQuery(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    agent_id: AssetId
+    document_ids: list[DocId]=Field(min_length=1,max_length=10)
+    query: str=Field(min_length=1,max_length=4000)
+
+class KnowledgeJob(KnowledgeQuery):
+    model_profile: str=Field(default="default",pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    title: str=Field(min_length=1,max_length=100)
+    data_class: Literal["PUBLIC","SYNTHETIC"]
+
 class ReviewBody(BaseModel):
     model_config=ConfigDict(extra="forbid", str_strip_whitespace=True)
     decision: Literal["approve","reject"]
@@ -101,8 +134,9 @@ def create_app(settings=None):
         store.init()
         gateway.init(store)
         workflows.init(store)
+        knowledge.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="0.6.0",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="0.7.0",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -130,6 +164,48 @@ def create_app(settings=None):
     @app.get("/api/config",dependencies=protected)
     def config():
         return {"mode":settings.mode,"model":settings.model,"max_attempts":MAX_ATTEMPTS,"external_tools":False,"skill_version":SKILL_VERSION}
+
+    def index_action(fn):
+        try: return fn()
+        except (Conflict,KeyError,ValueError): raise
+        except Exception: raise HTTPException(503,"Knowledge index or embedding provider unavailable")
+
+    @app.get("/api/knowledge",dependencies=protected)
+    def knowledge_library():
+        return {**knowledge.library(store),"embedding":Qdrant().identity}
+
+    @app.post("/api/knowledge/collections",status_code=201,dependencies=protected)
+    def knowledge_collection(body:CollectionBody):
+        return translate(lambda:knowledge.create_collection(store,body.name))
+
+    @app.post("/api/knowledge/documents",status_code=201,dependencies=protected)
+    def knowledge_document(body:DocumentBody):
+        def add():
+            try: data=base64.b64decode(body.content_base64,validate=True)
+            except (ValueError,binascii.Error): raise ValueError("Invalid base64") from None
+            return index_action(lambda:knowledge.ingest(store,Qdrant(),body.collection_id,body.name,data,body.data_class))
+        return translate(add)
+
+    @app.post("/api/knowledge/grants",dependencies=protected)
+    def knowledge_grant(body:KnowledgeGrantBody):
+        def update():
+            knowledge.grant(store,**body.model_dump())
+            return {"ok":True}
+        return translate(update)
+
+    @app.post("/api/knowledge/search",dependencies=protected)
+    def knowledge_search(body:KnowledgeQuery):
+        return translate(lambda:index_action(lambda:knowledge.search(store,Qdrant(),body.agent_id,body.document_ids,body.query)))
+
+    @app.post("/api/knowledge/jobs",status_code=201,dependencies=protected)
+    def knowledge_job(body:KnowledgeJob):
+        def create():
+            model=registry.get(body.model_profile)
+            sources=index_action(lambda:knowledge.search(store,Qdrant(),body.agent_id,body.document_ids,body.query))
+            if not sources: raise Conflict("No matching source; refine query")
+            return store.create(body.title,body.query,model,agent_id=body.agent_id,
+                knowledge_context={"document_ids":body.document_ids,"embedding":Qdrant().identity,"sources":sources})
+        return translate(create)
 
     @app.get("/api/workflow-templates",dependencies=protected)
     def workflow_templates():
