@@ -6,6 +6,7 @@ from .catalog import SKILL_VERSION
 from .store import Conflict,canonical,digest
 from .models import resolve_settings
 from . import knowledge,websearch
+from .lifecycle import evaluate
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS workflow_templates (
@@ -61,9 +62,14 @@ def create_template(store,registry,name,stages,parent_id=None):
                 raise Conflict("Revise the latest workflow template")
             version=latest+1
         snapshot=[]
-        for stage in stages:
-            if set(stage)!={"agent_id","model_profile","instruction","call_budget"}:
+        for i,stage in enumerate(stages):
+            if set(stage)-{'auto_checks'}!={"agent_id","model_profile","instruction","call_budget"}:
                 raise Conflict("Invalid workflow stage")
+            checks=stage.get("auto_checks",[])
+            if not isinstance(checks,list) or len(checks)>10 or any(not isinstance(c,dict) or set(c)!={"operator","text"} or c["operator"] not in {"contains","not_contains"} or not isinstance(c["text"],str) or not 1<=len(c["text"].strip())<=200 for c in checks):
+                raise Conflict("Invalid automatic handoff rules")
+            if checks and i==len(stages)-1:
+                raise Conflict("Final step always requires human approval")
             instruction=stage["instruction"]
             budget=stage["call_budget"]
             if not isinstance(instruction,str) or not 1<=len(instruction.strip())<=2000 or type(budget) is not int or not 1<=budget<=3:
@@ -114,7 +120,7 @@ def runs(store):
             FROM workflow_runs r JOIN workflow_templates t ON t.id=r.template_id
             ORDER BY r.created DESC LIMIT 100""")]
 
-def start(store,registry,template_id,objective,data_class,document_ids=(),search_query=None,providers=None):
+def start(store,registry,template_id,objective,data_class,document_ids=(),search_query=None,providers=None,schedule_claim=None):
     if not isinstance(objective,str) or not 1<=len(objective.strip())<=4000 or data_class not in {"PUBLIC","SYNTHETIC"}:
         raise Conflict("Objective and allowed data class required")
     if len(document_ids)>10 or len(set(document_ids))!=len(document_ids):
@@ -160,8 +166,15 @@ def start(store,registry,template_id,objective,data_class,document_ids=(),search
             raise Conflict("Maximum 20 active workflows")
         if document_ids and not all(knowledge.allowed(db,s["agent_id"],document_ids) for s in json.loads(t["stages"])):
             raise Conflict("Workflow knowledge permission changed")
+        if schedule_claim:
+            sid,lease=schedule_claim
+            s=db.execute("SELECT * FROM workflow_schedules WHERE id=?",(sid,)).fetchone()
+            if not s or not s["enabled"] or s["lease"]!=lease or s["lease_until"]<=now:
+                raise Conflict("Schedule claim no longer valid")
         db.execute("""INSERT INTO workflow_runs(id,template_id,objective,data_class,status,created,updated,evidence)
             VALUES(?,?,?,?,'active',?,?,?)""",(rid,template_id,objective.strip(),data_class,now,now,canonical(evidence) if evidence else None))
+        if schedule_claim:
+            db.execute("UPDATE workflow_schedules SET last_run_id=?,lease=NULL,lease_until=NULL,enabled=CASE WHEN attempts>=max_runs THEN 0 ELSE enabled END,last_error=NULL WHERE id=?",(rid,sid))
         return _detail(db,rid)
 
 def stop(db,rid,status,reason,now):
@@ -179,6 +192,20 @@ def advance(store,registry):
                 JOIN jobs j ON j.id=w.job_id JOIN phases p ON p.job_id=j.id AND p.seq=0
                 WHERE w.run_id=? AND w.seq=?""",(rid,seq)).fetchone()
             if linked:
+                if linked["status"]=="review" and seq<len(stages)-1 and stages[seq].get("auto_checks"):
+                    output=json.loads(linked["output"])
+                    evidence=json.loads(run["evidence"]) if run["evidence"] else {}
+                    docs=evidence.get("knowledge")
+                    if docs and not knowledge.allowed(db,stages[seq]["agent_id"],docs["document_ids"]):
+                        stop(db,rid,"stopped","Workflow knowledge grant revoked",now);changed+=1
+                        continue
+                    checks=evaluate(output,stages[seq]["auto_checks"],stages[seq]["mode"])
+                    # Literal checks are not semantic verification. Only intermediate agent jobs.
+                    if not output["blockers"] and all(c["passed"] for c in checks):
+                        sha=digest([output])
+                        db.execute("UPDATE jobs SET status='approved',reviewed=?,updated=?,review_note=?,review_digest=? WHERE id=? AND status='review'",
+                                   (now,now,"AUTO: operator-configured literal handoff rules passed; not human review",sha,linked["id"]))
+                        linked={**dict(linked),"status":"approved","review_digest":sha}
                 if linked["status"] in {"queued","running","review"}:
                     continue
                 if linked["status"]!="approved":

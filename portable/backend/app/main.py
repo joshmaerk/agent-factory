@@ -10,7 +10,7 @@ from .store import Store, Conflict
 from .fleet import schedules, create_schedule, set_enabled, metrics
 from .catalog import SKILLS, SKILL_VERSION, MAX_ATTEMPTS
 from . import tools_gateway as gateway
-from . import workflows,knowledge,routing,websearch,quality,engineering,provider_profiles
+from . import workflows,knowledge,routing,websearch,quality,engineering,provider_profiles,workflow_scheduler
 from .vector_index import Qdrant,Embedder
 import base64
 import binascii
@@ -73,6 +73,7 @@ class WorkflowStage(BaseModel):
     model_profile: str=Field(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
     instruction: str=Field(min_length=1,max_length=2000)
     call_budget: int=Field(default=2,ge=1,le=3,strict=True)
+    auto_checks: list[Criterion]=Field(default_factory=list,max_length=10)
 
 class WorkflowTemplateBody(BaseModel):
     model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
@@ -87,6 +88,10 @@ class WorkflowStartBody(BaseModel):
     data_class: Literal["SYNTHETIC","PUBLIC"]
     document_ids: list[Annotated[str,Field(pattern=r"^[a-f0-9-]{36}$")]]=Field(default_factory=list,max_length=10)
     search_query: str | None=Field(default=None,min_length=1,max_length=500)
+
+class WorkflowScheduleBody(WorkflowStartBody):
+    interval_minutes: int=Field(ge=15,le=10080,strict=True)
+    max_runs: int=Field(ge=1,le=100,strict=True)
 
 DocId = Annotated[str, Field(pattern=r"^[a-f0-9-]{36}$")]
 
@@ -183,8 +188,9 @@ def create_app(settings=None):
         quality.init(store)
         engineering.init(store)
         provider_profiles.init(store)
+        workflow_scheduler.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.2",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.3",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -321,6 +327,18 @@ def create_app(settings=None):
             return store.create(body.title,body.query,model,agent_id=body.agent_id,
                 knowledge_context={"document_ids":body.document_ids,"embedding":index.identity,"data_class":body.data_class,"sources":sources})
         return translate(create)
+
+    @app.get("/api/workflow-schedules",dependencies=protected)
+    def workflow_schedules():
+        return workflow_scheduler.list_schedules(store)
+
+    @app.post("/api/workflow-schedules",status_code=201,dependencies=protected)
+    def workflow_schedule_create(body:WorkflowScheduleBody):
+        return translate(lambda:workflow_scheduler.create(store,registry,providers,**body.model_dump()))
+
+    @app.post("/api/workflow-schedules/{sid}/enabled",dependencies=protected)
+    def workflow_schedule_toggle(sid:str,body:ScheduleToggle):
+        return translate(lambda:workflow_scheduler.toggle(store,registry,providers,sid,body.enabled))
 
     @app.get("/api/workflow-templates",dependencies=protected)
     def workflow_templates():

@@ -1,5 +1,5 @@
 """Operator allowlisted embedding/search profiles, UI selects only IDs.
-Credentials never leave the API process. No browser supplied endpoints or keys.
+Credentials stay in server processes (API and scheduled research worker). No browser supplied endpoints or keys.
 """
 import json
 import os
