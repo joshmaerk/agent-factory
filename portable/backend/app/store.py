@@ -41,6 +41,14 @@ CREATE TABLE IF NOT EXISTS job_skills (
  job_id TEXT NOT NULL REFERENCES jobs(id), skill_id TEXT NOT NULL REFERENCES custom_skills(id),
  PRIMARY KEY(job_id,skill_id)
 );
+CREATE TABLE IF NOT EXISTS schedules (
+ id TEXT PRIMARY KEY,title TEXT NOT NULL,requirement TEXT NOT NULL,
+ agent_id TEXT NOT NULL REFERENCES agents(id),interval_minutes INTEGER NOT NULL,
+ max_runs INTEGER NOT NULL,call_budget INTEGER NOT NULL,data_class TEXT NOT NULL,
+ fingerprint TEXT NOT NULL,skill_version TEXT NOT NULL,enabled INTEGER NOT NULL,
+ created REAL NOT NULL,next_due REAL NOT NULL,created_runs INTEGER NOT NULL,
+ last_job_id TEXT REFERENCES jobs(id),last_error TEXT
+);
 CREATE INDEX IF NOT EXISTS phase_queue ON phases(status, ready);
 """
 
@@ -86,8 +94,10 @@ class Store:
                 "jobs":{"source_agent_id":"TEXT REFERENCES agents(id)",
                         "call_budget":"INTEGER NOT NULL DEFAULT 18",
                         "criteria":"TEXT NOT NULL DEFAULT '[]'",
-                        "evaluation":"TEXT NOT NULL DEFAULT '[]'"},
-                "agents":{"family_id":"TEXT","parent_id":"TEXT REFERENCES agents(id)"}
+                        "evaluation":"TEXT NOT NULL DEFAULT '[]'",
+                        "schedule_id":"TEXT REFERENCES schedules(id)"},
+                "agents":{"family_id":"TEXT","parent_id":"TEXT REFERENCES agents(id)"},
+                "runs":{"prompt_tokens":"INTEGER","completion_tokens":"INTEGER"}
             }
             for table, columns in migrations.items():
                 existing={r["name"] for r in db.execute(f"PRAGMA table_info({table})")}
@@ -187,7 +197,7 @@ class Store:
                 p.pop("lease")
                 p["output"] = json.loads(p["output"]) if p["output"] else None
             job["phases"] = phases
-            job["runs"] = [dict(x) for x in db.execute("SELECT id,seq,attempt,status,started,finished,call_reservations,error FROM runs WHERE job_id=? ORDER BY started", (job_id,))]
+            job["runs"] = [dict(x) for x in db.execute("SELECT id,seq,attempt,status,started,finished,call_reservations,error,prompt_tokens,completion_tokens FROM runs WHERE job_id=? ORDER BY started", (job_id,))]
             job["reserved_calls"]=sum(r["call_reservations"] for r in job["runs"])
             job["digest"] = digest([p["output"] for p in phases]) if all(p["status"]=="done" for p in phases) else None
             return job
@@ -239,13 +249,18 @@ class Store:
             return {**dict(row),"lease":lease,"previous":previous,"instructions":agent["instructions"] if agent else None,
                     "source_agent":dict(source) if source else None,"custom_skills":assets}
 
-    def finish(self, run, output=None, error=None, now=None):
+    def finish(self, run, output=None, error=None, now=None, usage=None):
         from .provider import validate_output
         now = time.time() if now is None else now
         with self.connection(True) as db:
             row = db.execute("SELECT * FROM phases WHERE job_id=? AND seq=?", (run["job_id"],run["seq"])).fetchone()
             if not row or row["status"]!="running" or row["lease"]!=run["lease"] or row["expires"]<=now:
                 raise Conflict("Stale lease; result discarded")
+            if usage is not None:
+                if set(usage)!={"prompt_tokens","completion_tokens"} or any(type(v) is not int or not 0<=v<=100000000 for v in usage.values()):
+                    raise ValueError("Invalid usage")
+                db.execute("UPDATE runs SET prompt_tokens=?,completion_tokens=? WHERE id=?",
+                           (usage["prompt_tokens"],usage["completion_tokens"],row["lease"]))
             if error is not None:
                 self._fail_attempt(db,row,error[:300],now)
                 return

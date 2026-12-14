@@ -1,0 +1,59 @@
+"""Browser smoke and screenshots against the actual mock Compose stack."""
+import json, os, time, urllib.request
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+base=os.getenv("SMOKE_URL","http://127.0.0.1:8080")
+token=os.environ["FACTORY_TOKEN"]
+def api(path,method="GET",body=None):
+    req=urllib.request.Request(base+"/api/"+path,method=method,headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"},data=json.dumps(body).encode() if body is not None else None)
+    with urllib.request.urlopen(req,timeout=10) as res:
+        return json.load(res)
+def wait_review(jid):
+    for _ in range(60):
+        d=api("jobs/"+jid)
+        if d["status"]=="review": return d
+        assert d["status"] not in {"failed","blocked"}
+        time.sleep(1)
+    raise RuntimeError("Review timeout")
+assert api("config")["mode"]=="mock"
+for title in ("Research Agent","Executive Reporting","Strategy Analyst"):
+    job=api("jobs","POST",{"title":title,"requirement":"Synthetic research and reporting demo","data_class":"SYNTHETIC"})
+    d=wait_review(job["id"])
+    api("jobs/"+job["id"]+"/review","POST",{"decision":"approve","digest":d["digest"],"note":"Synthetic UI test"})
+agent=api("agents")[0]
+p=api("schedules","POST",{"title":"Weekly Review","requirement":"Synthetic weekly review","agent_id":agent["id"],"interval_minutes":10080,"max_runs":4,"call_budget":2,"data_class":"SYNTHETIC"})
+assert p["enabled"]==0
+p=api("schedules/"+p["id"]+"/enabled","POST",{"enabled":True})
+assert p["enabled"]==1
+api("schedules","POST",{"title":"Daily Research Briefing","requirement":"Synthetic briefing","agent_id":agent["id"],"interval_minutes":1440,"max_runs":10,"call_budget":2,"data_class":"SYNTHETIC"})
+j=api("jobs","POST",{"title":"Management Summary","requirement":"Synthetic summary","agent_id":agent["id"],"data_class":"SYNTHETIC"})
+wait_review(j["id"])
+out=Path("screenshots");out.mkdir(exist_ok=True)
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(headless=True)
+    page=browser.new_page(viewport={"width":1440,"height":1000},device_scale_factor=1)
+    errors=[]
+    page.on("pageerror",lambda err:errors.append(str(err)))
+    page.goto(base)
+    page.get_by_label("Factory Token").fill(token)
+    page.get_by_role("button",name="Anmelden",exact=True).click()
+    page.get_by_role("heading",name="Agent Fleet",exact=True).wait_for()
+    page.get_by_text("Management Summary",exact=True).wait_for()
+    page.screenshot(path=str(out/"01-overview.png"),full_page=True)
+    page.get_by_role("button",name="Agent Registry",exact=False).click()
+    page.get_by_role("heading",name="Freigegebene Agenten").wait_for()
+    page.screenshot(path=str(out/"02-registry.png"),full_page=True)
+    page.get_by_role("button",name="Zeitpläne",exact=False).click()
+    page.get_by_text("Weekly Review",exact=True).wait_for()
+    page.screenshot(path=str(out/"03-schedules.png"),full_page=True)
+    page.get_by_role("button",name="Monitoring",exact=False).click()
+    page.get_by_role("heading",name="Modellnutzung nach Provider / Modell").wait_for()
+    page.screenshot(path=str(out/"04-monitoring.png"),full_page=True)
+    page.get_by_role("button",name="Übersicht",exact=False).click()
+    page.get_by_role("heading",name="Agent Fleet",exact=True).wait_for()
+    page.set_viewport_size({"width":390,"height":844})
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+1")
+    page.screenshot(path=str(out/"05-mobile.png"),full_page=True)
+    assert not errors,errors
+    browser.close()
+print("PASS: actual React browser navigation, mobile width and screenshots")

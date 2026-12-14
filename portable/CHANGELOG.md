@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — fleet control increment
+- Tailwind CSS control center with responsive sidebar, overview, schedule management and usage monitoring.
+- Persistent paused-by-default bounded interval schedules; transactionally queued runs and duplicate suppression.
+- Provider-reported token usage and illustrative cost scenario. No automatic external actions or model registry yet.
+
 ## 0.2.0 — lifecycle increment
 - Immutable agent lineage and revision approval; additive database migration.
 - Versioned text skill imports and per-job skill revision pinning.

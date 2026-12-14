@@ -1,3 +1,46 @@
-:root{font-family:Inter,system-ui,sans-serif;color:#182538;background:#f2f4f7;font-size:15px;line-height:1.55}*{box-sizing:border-box}body{margin:0}header{background:#152538;color:white;padding:28px max(24px,calc((100vw - 1300px)/2));display:flex;justify-content:space-between;align-items:center}h1,h2,h3,h4,p{margin:0 0 12px}h1{font-size:32px;line-height:1.2}h2{font-size:20px}h3{font-size:16px;margin-top:16px}header p{margin:4px 0;color:#c5d2df}.eyebrow{font-size:11px;letter-spacing:1.6px;font-weight:700;color:#5a9fbd;margin-bottom:8px}main{max-width:1340px;margin:auto;padding:24px}.metrics,.skillgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.metrics article,.panel{background:#fff;border:1px solid #dfe5eb;border-radius:12px;padding:20px}.metrics strong{display:block;font-size:30px;font-weight:700}.metrics small,small{display:block;color:#637386;font-size:12px}.layout{display:grid;grid-template-columns:minmax(290px, .9fr) minmax(0,1.65fr);gap:16px;align-items:start}nav,.actions{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}button{background:#166a79;color:white;border:1px solid #166a79;border-radius:6px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}button.secondary{color:#31495f;background:white;border-color:#cdd7e0}button.active{background:#152538;border-color:#152538}input,textarea,select{width:100%;padding:10px;border:1px solid #bdc9d5;border-radius:6px;background:white;color:#182538;font:inherit}textarea{resize:vertical}label{display:block;font-size:13px;font-weight:600}label input,label select,label textarea{display:block;margin-top:5px}form{display:flex;flex-direction:column;gap:13px}hr{border:0;border-top:1px solid #dfe5eb;margin:22px 0}.job,.run,.heading{display:flex;justify-content:space-between;align-items:center;gap:8px}.job{background:white;color:#182538;border:1px solid #dfe5eb;width:100%;text-align:left;margin-bottom:8px}.job.chosen{border-color:#166a79;background:#f0f8f8}.job span:first-child{min-width:0;overflow-wrap:anywhere}.status{border-radius:4px;font-size:11px;white-space:nowrap;background:#e8edf2;color:#43556a;padding:3px 7px;font-weight:600}.status.done,.status.approved{background:#dcefe5;color:#226347}.status.failed,.status.blocked,.status.rejected{background:#fbe2e2;color:#9e3030}.status.review,.status.running{background:#e2eef7;color:#235d87}.phase{padding:14px;border:1px solid #dfe5eb;border-radius:8px;margin:10px 0;overflow-wrap:anywhere}.phase details{margin-top:8px}summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:13px;background:#f5f7f9;padding:12px;border-radius:6px}.run{padding:7px 0;border-bottom:1px solid #e8edf2;font-size:12px}.error,.notice{padding:10px 12px;border-radius:6px;background:#ffeded;color:#a03131;margin-bottom:12px}.notice{background:#e7edf3;color:#31495f}.skillgrid{grid-template-columns:repeat(3,1fr)}.login{max-width:480px;margin:10vh auto}.login h1{margin-bottom:20px}@media(max-width:850px){.metrics,.skillgrid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}main{padding:12px}header{padding:20px}}@media(max-width:400px){.metrics,.skillgrid{grid-template-columns:1fr}.heading{align-items:flex-start;flex-wrap:wrap}}
-
-fieldset{border:1px solid #dfe5eb;border-radius:6px;padding:12px}label.check{display:flex;align-items:center;gap:8px;margin:6px 0}label.check input{width:auto;margin:0}.status.cancelled{background:#e8edf2;color:#43556a}
+@import "tailwindcss";
+@theme {
+  --color-brand-50: #eef9f7;
+  --color-brand-600: #087f72;
+  --color-brand-700: #07695e;
+  --color-ink: #101b2c;
+}
+@layer base {
+  body { @apply m-0 bg-slate-50 text-slate-800 font-sans antialiased; }
+  button { @apply cursor-pointer; }
+  button:disabled { @apply cursor-not-allowed opacity-50; }
+  h1 { @apply text-3xl font-semibold tracking-tight text-slate-900; }
+  h2 { @apply text-lg font-semibold text-slate-900; }
+  h3 { @apply text-sm font-semibold text-slate-800; }
+  small { @apply text-xs text-slate-500; }
+  label { @apply block text-sm font-medium text-slate-700; }
+  input:not([type=checkbox]), textarea, select { @apply mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100; }
+  textarea { @apply resize-y; }
+  form { @apply flex flex-col gap-3.5; }
+  hr { @apply my-5 border-slate-200; }
+  pre { @apply whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs leading-relaxed; }
+  summary { @apply cursor-pointer text-sm font-medium; }
+}
+@layer components {
+  .panel { @apply rounded-xl border border-slate-200 bg-white p-5 shadow-sm; }
+  .primary { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-teal-500; }
+  .secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100; }
+  .status { @apply inline-flex shrink-0 rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600; }
+  .status.done,.status.approved { @apply bg-emerald-50 text-emerald-700; }
+  .status.failed,.status.blocked,.status.rejected { @apply bg-rose-50 text-rose-700; }
+  .status.review { @apply bg-amber-50 text-amber-800; }
+  .status.running { @apply bg-teal-50 text-teal-800; }
+  .phase { @apply my-3 space-y-2 rounded-lg border border-slate-200 p-3.5 break-words; }
+  .job { @apply mb-2 flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-3 text-left text-sm hover:bg-slate-50; }
+  .job.chosen { @apply border-teal-500 bg-teal-50; }
+  .heading,.run { @apply flex flex-wrap items-center justify-between gap-2; }
+  .run { @apply border-b border-slate-100 py-2 text-xs; }
+  .actions { @apply flex flex-wrap gap-2; }
+  .notice { @apply rounded-lg border border-teal-100 bg-teal-50/70 px-4 py-3 text-sm text-teal-900; }
+  .error { @apply rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800; }
+  .check { @apply flex items-center gap-2 py-1 text-sm; }
+  .check input { @apply accent-teal-700; }
+  .skillgrid { @apply grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3; }
+  .layout { @apply grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.4fr)]; }
+  .eyebrow { @apply text-[10px] font-bold uppercase tracking-[0.17em] text-slate-500; }
+}

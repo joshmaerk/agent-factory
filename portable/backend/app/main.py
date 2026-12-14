@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Annotated
 from .settings import Settings
 from .store import Store, Conflict
+from .fleet import schedules, create_schedule, set_enabled, metrics
 from .catalog import SKILLS, SKILL_VERSION, MAX_ATTEMPTS
 
 AssetId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
@@ -30,6 +31,20 @@ class RequestBody(BaseModel):
     criteria: list[Criterion] = Field(default_factory=list,max_length=10)
     call_budget: int | None = Field(default=None,ge=1,le=18,strict=True)
 
+class ScheduleBody(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    title: str=Field(min_length=1,max_length=100)
+    requirement: str=Field(min_length=1,max_length=12000)
+    agent_id: AssetId
+    interval_minutes: int=Field(ge=15,le=10080,strict=True)
+    max_runs: int=Field(ge=1,le=100,strict=True)
+    call_budget: int=Field(default=3,ge=1,le=3,strict=True)
+    data_class: Literal["SYNTHETIC","PUBLIC"]
+
+class ScheduleToggle(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    enabled: bool=Field(strict=True)
+
 class ReviewBody(BaseModel):
     model_config=ConfigDict(extra="forbid", str_strip_whitespace=True)
     decision: Literal["approve","reject"]
@@ -45,7 +60,7 @@ def create_app(settings=None):
             raise RuntimeError("Set FACTORY_TOKEN (at least 24 characters)")
         store.init()
         yield
-    app=FastAPI(title="Portable Agent Factory",version="0.2.0",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="0.3.0",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -73,6 +88,28 @@ def create_app(settings=None):
     @app.get("/api/config",dependencies=protected)
     def config():
         return {"mode":settings.mode,"model":settings.model,"max_attempts":MAX_ATTEMPTS,"external_tools":False,"skill_version":SKILL_VERSION}
+
+    @app.get("/api/metrics",dependencies=protected)
+    def runtime_metrics():
+        return metrics(store)
+
+    @app.get("/api/schedules",dependencies=protected)
+    def list_schedules():
+        return schedules(store)
+
+    @app.post("/api/schedules",status_code=201,dependencies=protected)
+    def add_schedule(body:ScheduleBody):
+        def add():
+            key=create_schedule(store,settings,**body.model_dump())
+            return next(s for s in schedules(store) if s["id"]==key)
+        return translate(add)
+
+    @app.post("/api/schedules/{schedule_id}/enabled",dependencies=protected)
+    def toggle_schedule(schedule_id:str,body:ScheduleToggle):
+        def toggle():
+            set_enabled(store,settings,schedule_id,body.enabled)
+            return next(s for s in schedules(store) if s["id"]==schedule_id)
+        return translate(toggle)
 
     @app.get("/api/skills",dependencies=protected)
     def skills():

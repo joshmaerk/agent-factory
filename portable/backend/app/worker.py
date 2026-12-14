@@ -3,18 +3,21 @@ import time
 from .settings import Settings
 from .store import Store, Conflict
 from .provider import generate
+from .fleet import enqueue_due
 
 def tick(store, settings):
+    enqueue_due(store,settings)
     run = store.claim(settings)
     if run is None:
         return False
+    usage={}
     try:
-        result = generate(settings,run)
+        result = generate(settings,run,usage)
     except Exception as exc:
         # Never store upstream bodies, request details or secrets.
-        store.finish(run,error=type(exc).__name__+": model output or connection failed")
+        store.finish(run,error=type(exc).__name__+": model output or connection failed",usage=usage or None)
     else:
-        store.finish(run,output=result)
+        store.finish(run,output=result,usage=usage or None)
     return True
 
 def main():

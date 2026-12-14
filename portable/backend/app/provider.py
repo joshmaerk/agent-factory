@@ -29,7 +29,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 
-def generate(settings, run):
+def generate(settings, run, usage_out=None):
     phase = run["code"]
     role, method = SKILLS[phase]
     if settings.mode=="mock":
@@ -60,7 +60,13 @@ def generate(settings, run):
         raw = response.read(500001)
     if len(raw)>500000:
         raise ValueError("Model response too large")
-    message = json.loads(raw)["choices"][0]["message"]
+    response_data=json.loads(raw)
+    reported=response_data.get("usage")
+    if usage_out is not None and isinstance(reported,dict):
+        values={k:reported.get(k) for k in ("prompt_tokens","completion_tokens")}
+        if all(type(v) is int and 0<=v<=100000000 for v in values.values()):
+            usage_out.update(values)
+    message = response_data["choices"][0]["message"]
     if message.get("tool_calls") or not isinstance(message.get("content"),str):
         raise ValueError("Non-text model output")
     return validate_output(json.loads(message["content"]),phase)

@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 0.2
+# Portable Agent Factory — MVP 0.3
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -19,7 +19,7 @@ Set FACTORY_PROVIDER=openai-compatible, MODEL_BASE_URL ending in /v1, MODEL_NAME
 The model adapter calls chat/completions once per attempt and accepts strict JSON. Some providers/models require different parameters or structured output options; test your model before relying on it. No arbitrary tools, browser, shell, MCP, GitHub writes or code execution. LLM outputs are untrusted drafts.
 
 ## Operations and boundaries
-- API and worker share a local named volume; SQLite WAL, atomic leases, one active run, at most three attempts per phase. Recovery may repeat an uncertain model request; no external actions are executed. Upstream usage/cost is not yet measured. Run ledger shows reserved requests, not billing.
+- API and worker share a local named volume; SQLite WAL, atomic leases, one active run, at most three attempts per phase. Recovery may repeat an uncertain model request; no external actions are executed. Run ledger shows reserved requests and optionally reported token counts, not billing.
 - Six factory phases, versioned built-in skills, checkpoint content, manual approval with snapshot SHA-256, registry of approved text-agent candidates and agent task execution. Approved versions are immutable; revisions use the latest approved parent, run through all six phases, and require manual approval. Existing versions remain runnable. Review identity is a shared local token, not per-user audit. Model quality checks are proposals, not executed tests.
 - Only localhost web port published; API is behind same-origin proxy. Do not expose publicly or put sensitive data into prompts. The PUBLIC/SYNTHETIC selector is self-declared, not automatic classification. No multiuser RBAC/TLS, encryption at rest, backup automation or retention yet.
 - Keep Docker volume on local disk, not a network filesystem. Back up with stack stopped and a verified volume backup; test restore before deleting anything. Never publish local DB, .env, model credentials or actual private task content.
@@ -32,6 +32,14 @@ The model adapter calls chat/completions once per attempt and accepts strict JSO
 - Agent executions accept up to ten API literal contains/not_contains checks (one in the current UI). A failed check blocks approval. Mock checks are marked mock; no semantic or real-model quality claim.
 - Cancel queued, blocked or review jobs; active inference cannot be interrupted. Upgrade adds SQLite columns/tables without removing existing data; back up the stopped volume and update API and worker together.
 - Text package export contains the approved design and requirement: store locally, never push private content to a public repo.
+
+## V0.3 fleet increment
+- Tailwind/Vite dashboard with overview, jobs, registry, skills, schedules, monitoring and read-only model settings. Responsive navigation.
+- Schedules pin an approved agent revision and model fingerprint; create paused, then explicitly enable. Minimum interval 15 minutes, maximum 100 generated jobs per schedule, maximum 20 enabled, no backlog replay. A prior queued/running/review/blocked job suppresses the next occurrence. Pause does not interrupt already-created jobs. Provider or skill version change disables the schedule on its next due tick.
+- Worker queues due jobs transactionally in SQLite. This is a relative elapsed-time interval (not calendar/time-zone recurrence). No background external actions or automatic approval.
+- Token telemetry stores only valid provider-reported input/output values; unknown values remain null. Usage table includes retries and distinguishes demo. Cost scenario uses operator-entered uniform prices, not real provider bills. Full provider registry and per-model price history remain future work.
+- Additive schema changes require stopped-volume backup and coordinated API/worker upgrade. No live model or host validation claimed.
+- See [UI design](docs/UI-DESIGN.md).
 
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`

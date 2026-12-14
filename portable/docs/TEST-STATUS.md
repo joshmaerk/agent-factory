@@ -1,4 +1,4 @@
 # Test status
-
-V0.1: original nine Python tests and Docker mock smoke passed in GitHub Actions run 49346431995 (commit 16fea720833bb4aa8a39d0fea5ac452294c61fde).
-V0.2: six additional lifecycle tests included; CI must run again. Test actual migration from a v0.1 volume and real model separately before release. No claim of live model quality or production readiness.
+V0.1: original 9 unit tests and Docker mock smoke passed in run 49346431995.
+V0.2: 15 unit tests and expanded mock smoke passed in run 49348689853.
+V0.3: six fleet tests plus browser smoke/captures added. Current commit requires CI evidence. Real provider behavior, live database migration, host deployment, accessibility and independent security review remain unverified.

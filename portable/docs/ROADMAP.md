@@ -12,6 +12,9 @@ Agent lineage, bounded SKILL.md text import, pinned revisions, literal tests, ca
 ## P2 / 0.3: Production-grade fleet
 PostgreSQL + migrations, durable queue and horizontal workers, idempotency keys, dead-letter and schedules, backup/restore drills, retention, per-user identity and RBAC, TLS reverse proxy, secrets store, metrics/tracing. Tool gateway with typed contracts, independent approval and budgets before enabling read-only MCP. No shell, browser or write tools by default. Acceptance: concurrent claims, restore, permissions, audit and security tests.
 
+### V0.3 increment implemented in source
+Tailwind dashboard, persistent bounded interval scheduler, aggregate fleet metrics and reported token counts. Remaining P1/P2: provider registry, real-model evaluation, per-model prices and hard monetary budgets, PostgreSQL, multiuser identity, backups, calendar schedules, secure MCP and parallel worker orchestration.
+
 ## P3 / 0.4: Engineering factory and fleet integrations
 GitHub PR generation only with explicit scoped permissions and human review; agent/skill package build, isolated test sandbox, evaluation gates, rollback and controlled releases. Optional external integrations after risk review. Add docs/security/dependency maintenance agents and scheduled deterministic checks. Acceptance: reproducible build with lockfiles/image digests, SBOM/scanning, CI and release evidence, integration sandbox; no automatic production deploy.
 
