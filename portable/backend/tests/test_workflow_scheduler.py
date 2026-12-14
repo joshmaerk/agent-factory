@@ -56,3 +56,14 @@ class SchedulerTest(unittest.TestCase):
         with patch("app.websearch.search",side_effect=RuntimeError("secret not exposed")): sched.tick(self.store,self.registry,self.providers)
         self.assertFalse(self.row()["enabled"]);self.assertNotIn("secret",self.row()["last_error"])
         self.assertEqual(w.runs(self.store),[])
+
+    def test_calendar_missed_occurrence_skipped(self):
+        rule={"timezone":"Europe/Vienna","time":"08:00","weekdays":[0]}
+        s=sched.create(self.store,self.registry,self.providers,self.t["id"],"Synthetic","SYNTHETIC",15,2,calendar_rule=rule)
+        sched.toggle(self.store,self.registry,self.providers,s["id"],True)
+        with self.store.connection(True) as db: db.execute("UPDATE workflow_schedules SET next_due=? WHERE id=?",(time.time()-600,s["id"]))
+        self.assertTrue(sched.tick(self.store,self.registry,self.providers))
+        self.assertEqual(self.row()["attempts"],0)
+        self.assertEqual(self.row()["calendar_rule"],rule)
+        self.assertIn("Missed",self.row()["last_error"])
+        self.assertGreater(self.row()["next_due"],time.time())

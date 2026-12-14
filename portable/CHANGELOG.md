@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-rc.4 — DAG and calendar
+- Explicit static workflow dependencies, atomic ready-node scheduling, multi-parent approved evidence, fail-closed sibling cancellation.
+- Local weekly calendar rules with timezone/DST policy, UI and regression tests; legacy interval and sequential behavior preserved.
+
 ## 1.0.0-rc.3 — recurring workflows
 - Disabled-by-default interval plans, pinned provider selections, reserved research attempts, overlap prevention and no retry after interrupted preparation.
 - Optional intermediate literal handoff checks, final human approval, schedule UI and regression tests.

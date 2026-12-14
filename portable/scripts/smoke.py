@@ -262,3 +262,21 @@ try:
 finally:
     api("costs","POST",{"enabled":False,"daily_cents":0,"rates":[]})
 print("PASS: persisted monetary reservation settings and mock exemption")
+
+dag=api("workflow-templates","POST",{"name":"CI DAG workflow","stages":[{**auto,"depends_on":[]},{**auto,"depends_on":[]},{**auto,"depends_on":[0,1]}]})
+wr=api("workflow-runs","POST",{"template_id":dag["id"],"objective":"Synthetic DAG","data_class":"SYNTHETIC"})
+parents=[]
+for i in range(2):
+    wd,step=wait_step(wr["id"],i)
+    assert wd["steps"][2]["job_id"] is None
+    parents.append(step["job_id"])
+    api("jobs/"+step["job_id"]+"/review","POST",{"decision":"approve","digest":step["approval_digest"],"note":"CI branch"})
+wd,step=wait_step(wr["id"],2)
+assert [s["source_job_id"] for s in api("jobs/"+step["job_id"])["workflow_context"]["sources"]]==parents
+api("jobs/"+step["job_id"]+"/review","POST",{"decision":"approve","digest":step["approval_digest"],"note":"CI join"})
+calendar={"timezone":"Europe/Vienna","time":"08:00","weekdays":[0]}
+s=api("workflow-schedules","POST",{"template_id":dag["id"],"objective":"Synthetic Monday briefing","data_class":"SYNTHETIC","interval_minutes":1440,"max_runs":2,"calendar_rule":calendar})
+assert s["calendar_rule"]==calendar and not s["enabled"]
+api("workflow-schedules/"+s["id"]+"/enabled","POST",{"enabled":True})
+api("workflow-schedules/"+s["id"]+"/enabled","POST",{"enabled":False})
+print("PASS: DAG join and timezone-aware calendar schedule API")

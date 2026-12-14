@@ -112,3 +112,47 @@ class WorkflowTest(unittest.TestCase):
     def test_final_auto_denied(self):
         with self.assertRaises(Conflict):
             w.create_template(self.store,self.registry,"Auto",[self.stages[0],{**self.stages[1],"auto_checks":[{"operator":"contains","text":"DEMO"}]}])
+
+    def diamond(self):
+        stages=[{**self.stages[0],"depends_on":[]},{**self.stages[1],"depends_on":[]},
+                {**self.stages[0],"depends_on":[0,1]}]
+        t=w.create_template(self.store,self.registry,"Diamond",stages)
+        return w.start(self.store,self.registry,t["id"],"Synthetic","SYNTHETIC")
+    def test_dag_join_waits_for_both_and_pins_evidence(self):
+        r=self.diamond()
+        self.assertEqual(w.advance(self.store,self.registry),2)
+        d=w.detail(self.store,r["id"]);ids=[s["job_id"] for s in d["steps"][:2]]
+        self.assertEqual(w.advance(self.store,self.registry),0)
+        tick(self.store,self.registry)
+        first=next(j for j in ids if self.store.detail(j)["status"]=="review")
+        self.approve(first)
+        self.assertEqual(w.advance(self.store,self.registry),0)
+        tick(self.store,self.registry)
+        self.approve(next(j for j in ids if j!=first))
+        self.assertEqual(w.advance(self.store,self.registry),1)
+        final=w.detail(self.store,r["id"])["steps"][2]["job_id"]
+        context=self.store.detail(final)["workflow_context"]["sources"]
+        self.assertEqual([x["source_job_id"] for x in context],ids)
+        self.assertEqual([x["review_digest"] for x in context],[self.store.detail(j)["review_digest"] for j in ids])
+        tick(self.store,self.registry);self.approve(final)
+        w.advance(self.store,self.registry)
+        self.assertEqual(w.detail(self.store,r["id"])["status"],"completed")
+    def test_dag_rejection_cancels_queued_sibling(self):
+        r=self.diamond();w.advance(self.store,self.registry)
+        ids=[s["job_id"] for s in w.detail(self.store,r["id"])["steps"][:2]]
+        tick(self.store,self.registry)
+        first=next(j for j in ids if self.store.detail(j)["status"]=="review")
+        self.approve(first,"reject");w.advance(self.store,self.registry)
+        self.assertEqual(w.detail(self.store,r["id"])["status"],"stopped")
+        self.assertEqual(self.store.detail(next(j for j in ids if j!=first))["status"],"cancelled")
+        self.assertFalse(tick(self.store,self.registry))
+    def test_invalid_graphs(self):
+        for deps in ([[],[1]],[[],[]],[[],[0,0]],[[1],[0]]):
+            with self.subTest(deps=deps),self.assertRaises(Conflict):
+                w.create_template(self.store,self.registry,"Invalid",[{**s,"depends_on":d} for s,d in zip(self.stages,deps)])
+    def test_dag_restart_idempotent(self):
+        r=self.diamond();w.advance(self.store,self.registry)
+        ids=[s["job_id"] for s in w.detail(self.store,r["id"])["steps"]]
+        other=Store(self.s.db);other.init();w.init(other)
+        self.assertEqual(w.advance(other,self.registry),0)
+        self.assertEqual([s["job_id"] for s in w.detail(other,r["id"])["steps"]],ids)

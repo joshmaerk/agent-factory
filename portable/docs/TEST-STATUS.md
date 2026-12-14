@@ -56,3 +56,5 @@ RC2 final functional CI 49369801844 passed; dependency audit passed after MCP up
 Added five cost ledger tests for atomic reservation, unknown attempts, rate snapshots and claim blocking. Current CI pending. No real paid model calls made.
 
 RC3 workflow increment 49371222614: all 84 tests, API/browser and recovery passed. Added available Debian and Alpine image package updates; latest full CI and container re-scan required. Qdrant vendor findings remain open.
+
+RC3 final CI 49372026524 passed. RC4 initial backend CI 49373842006 passed existing tests; security audit 49373842327 failed container scan (dependency scan passed). Added nine DAG/calendar unit tests and API/browser coverage; current CI pending. No production release.

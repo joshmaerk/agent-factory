@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 1.0 RC3
+# Portable Agent Factory — MVP 1.0 RC4
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -134,6 +134,11 @@ Costs & Budget configures optional daily UTC reservation limit, per-pinned chat 
 
 ## RC3 security status
 The container scanner found high/critical vulnerabilities even after the Python/npm dependency audit passed. Available Debian and Alpine package updates are applied at image build time; a new image scan is required, and this does not remediate unfixed packages or the vendor Qdrant image. Keep loopback-only exposure, do not deploy production or confidential data, and do not override the security workflow to obtain a green result. See docs/SECURITY-FINDINGS.md. Image reproducibility still requires immutable base digests and dependency lockfiles.
+
+## V1.0 RC4 static DAG and calendar scheduling
+Workflow templates optionally specify zero-based depends_on indices of earlier stages; omitted/null means legacy sequential predecessor. Empty list means independent root. Every nonfinal stage must lead to the final stage; forward/cyclic, duplicate and disconnected dependencies are rejected. Up to six stages, immutable templates, per-stage model and call budget, shared research evidence. Ready nodes are atomically queued together; a join receives each direct predecessor's approved output with its job ID and digest. Single-parent handoff retains the old schema. The model worker still runs one model call at a time; no concurrent inference, conditional branches or autonomous delegation. A failed/rejected branch stops the workflow and cancels queued/review siblings. A running external call cannot be recalled. Final review remains manual.
+
+Calendar schedules optionally specify IANA timezone, local HH:MM and weekdays (Monday=0 through Sunday=6). Interval mode still works. Default UI timezone Europe/Vienna, Monday 08:00; plan stays disabled until explicit activation. Nonexistent local times skipped; ambiguous times run only at the first occurrence. Calendar starts more than five minutes late are skipped, not replayed. Existing interval semantics unchanged. Timezone data installed in backend image. Scheduled research still uses pinned provider/model profiles and bounded attempts. No cron expressions, monthly recurrences or public holidays. PostgreSQL remains unimplemented; security audit still blocks production.
 
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`
