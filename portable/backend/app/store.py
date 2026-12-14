@@ -6,6 +6,7 @@ import sqlite3
 import time
 import uuid
 from .catalog import FACTORY_PHASES, MAX_ATTEMPTS, LEASE_SECONDS, SKILLS, SKILL_VERSION
+from .lifecycle import parse_skill, evaluate, asset_hash
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -30,6 +31,15 @@ CREATE TABLE IF NOT EXISTS agents (
  id TEXT PRIMARY KEY, job_id TEXT NOT NULL UNIQUE REFERENCES jobs(id),
  name TEXT NOT NULL, instructions TEXT NOT NULL, mode TEXT NOT NULL,
  model TEXT NOT NULL, version INTEGER NOT NULL, created REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS custom_skills (
+ id TEXT PRIMARY KEY, slug TEXT NOT NULL, version INTEGER NOT NULL,
+ description TEXT NOT NULL, body TEXT NOT NULL, markdown TEXT NOT NULL,
+ sha256 TEXT NOT NULL, created REAL NOT NULL, UNIQUE(slug,version)
+);
+CREATE TABLE IF NOT EXISTS job_skills (
+ job_id TEXT NOT NULL REFERENCES jobs(id), skill_id TEXT NOT NULL REFERENCES custom_skills(id),
+ PRIMARY KEY(job_id,skill_id)
 );
 CREATE INDEX IF NOT EXISTS phase_queue ON phases(status, ready);
 """
@@ -70,8 +80,53 @@ class Store:
         with self.connection() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
+        # Additive migration; existing v0.1 jobs and approved agent IDs are preserved.
+        with self.connection(True) as db:
+            migrations={
+                "jobs":{"source_agent_id":"TEXT REFERENCES agents(id)",
+                        "call_budget":"INTEGER NOT NULL DEFAULT 18",
+                        "criteria":"TEXT NOT NULL DEFAULT '[]'",
+                        "evaluation":"TEXT NOT NULL DEFAULT '[]'"},
+                "agents":{"family_id":"TEXT","parent_id":"TEXT REFERENCES agents(id)"}
+            }
+            for table, columns in migrations.items():
+                existing={r["name"] for r in db.execute(f"PRAGMA table_info({table})")}
+                for name, declaration in columns.items():
+                    if name not in existing:
+                        db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {declaration}")
+            db.execute("UPDATE agents SET family_id=id WHERE family_id IS NULL")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS agent_family_version ON agents(family_id,version)")
 
-    def create(self, title, requirement, settings, agent_id=None):
+    def import_skill(self, markdown):
+        slug,description,body=parse_skill(markdown)
+        sha=asset_hash(markdown)
+        with self.connection(True) as db:
+            existing=db.execute("SELECT * FROM custom_skills WHERE slug=? AND sha256=?",(slug,sha)).fetchone()
+            if existing:
+                return dict(existing)
+            version=db.execute("SELECT COALESCE(MAX(version),0)+1 FROM custom_skills WHERE slug=?",(slug,)).fetchone()[0]
+            key=uuid.uuid4().hex
+            db.execute("INSERT INTO custom_skills VALUES(?,?,?,?,?,?,?,?)",(key,slug,version,description,body,markdown,sha,time.time()))
+            return dict(db.execute("SELECT * FROM custom_skills WHERE id=?",(key,)).fetchone())
+
+    def custom_skills(self):
+        with self.connection() as db:
+            return [dict(r) for r in db.execute("SELECT * FROM custom_skills ORDER BY slug,version DESC")]
+
+    def create(self, title, requirement, settings, agent_id=None, source_agent_id=None,
+               skill_ids=(), criteria=(), call_budget=None):
+        if agent_id and source_agent_id:
+            raise Conflict("Choose execution or revision, not both")
+        if len(skill_ids)>5 or len(set(skill_ids))!=len(skill_ids) or len(criteria)>10:
+            raise Conflict("Too many or duplicate selections")
+        if criteria and not agent_id:
+            raise Conflict("Literal evaluation is available for agent execution only")
+        for c in criteria:
+            if not isinstance(c,dict) or set(c)!={"operator","text"} or c["operator"] not in {"contains","not_contains"} or not isinstance(c["text"],str) or not 1<=len(c["text"].strip())<=200:
+                raise Conflict("Invalid evaluation criterion")
+        call_budget=(3 if agent_id else 18) if call_budget is None else call_budget
+        if type(call_budget) is not int or not 1<=call_budget<=18:
+            raise Conflict("Call budget must be 1–18")
         now, job_id = time.time(), uuid.uuid4().hex
         with self.connection(True) as db:
             if agent_id:
@@ -80,19 +135,34 @@ class Store:
                     raise KeyError("Agent not found")
                 if agent["mode"] == "mock" and settings.mode != "mock":
                     raise Conflict("Demo agents cannot run against a live provider; redesign first")
+            if source_agent_id:
+                source=db.execute("SELECT * FROM agents WHERE id=?",(source_agent_id,)).fetchone()
+                if not source:
+                    raise KeyError("Source agent not found")
+                if source["mode"]!=settings.mode:
+                    raise Conflict("Revision requires the same provider mode; design a new agent instead")
+                latest=db.execute("SELECT MAX(version) FROM agents WHERE family_id=?",(source["family_id"],)).fetchone()[0]
+                if source["version"]!=latest:
+                    raise Conflict("Revise the latest approved version")
+            for skill_id in skill_ids:
+                if not db.execute("SELECT 1 FROM custom_skills WHERE id=?",(skill_id,)).fetchone():
+                    raise KeyError("Skill revision not found")
             codes = ("RUN",) if agent_id else FACTORY_PHASES
             db.execute("""INSERT INTO jobs(id,title,requirement,kind,agent_id,mode,model,
                 fingerprint,skill_version,status,created,updated)
                 VALUES(?,?,?,?,?,?,?,?,?,'queued',?,?)""",
                 (job_id,title,requirement,"agent" if agent_id else "factory",agent_id,
                  settings.mode,settings.model,settings.fingerprint,SKILL_VERSION,now,now))
+            db.execute("UPDATE jobs SET source_agent_id=?,call_budget=?,criteria=? WHERE id=?",
+                       (source_agent_id,call_budget,canonical(list(criteria)),job_id))
+            db.executemany("INSERT INTO job_skills VALUES(?,?)",[(job_id,k) for k in skill_ids])
             db.executemany("INSERT INTO phases(job_id,seq,code,status) VALUES(?,?,?,?)",
                 [(job_id,i,code,"queued" if i == 0 else "pending") for i,code in enumerate(codes)])
         return self.detail(job_id)
 
     def jobs(self):
         with self.connection() as db:
-            return [dict(x) for x in db.execute("""SELECT j.id,j.title,j.kind,j.status,j.mode,j.model,j.created,j.updated,
+            return [dict(x) for x in db.execute("""SELECT j.id,j.title,j.kind,j.status,j.mode,j.model,j.created,j.updated,j.call_budget,
                 (SELECT count(*) FROM phases p WHERE p.job_id=j.id AND p.status='done') AS completed,
                 (SELECT count(*) FROM phases p WHERE p.job_id=j.id) AS total
                 FROM jobs j ORDER BY created DESC LIMIT 100""")]
@@ -109,12 +179,16 @@ class Store:
                 raise KeyError("Request not found")
             job = dict(row)
             job.pop("fingerprint")
+            job["criteria"]=json.loads(job["criteria"])
+            job["evaluation"]=json.loads(job["evaluation"])
+            job["skills"]=[dict(r) for r in db.execute("SELECT s.id,s.slug,s.version,s.sha256 FROM custom_skills s JOIN job_skills j ON s.id=j.skill_id WHERE j.job_id=? ORDER BY s.slug,s.version",(job_id,))]
             phases = [dict(x) for x in db.execute("SELECT * FROM phases WHERE job_id=? ORDER BY seq", (job_id,))]
             for p in phases:
                 p.pop("lease")
                 p["output"] = json.loads(p["output"]) if p["output"] else None
             job["phases"] = phases
             job["runs"] = [dict(x) for x in db.execute("SELECT id,seq,attempt,status,started,finished,call_reservations,error FROM runs WHERE job_id=? ORDER BY started", (job_id,))]
+            job["reserved_calls"]=sum(r["call_reservations"] for r in job["runs"])
             job["digest"] = digest([p["output"] for p in phases]) if all(p["status"]=="done" for p in phases) else None
             return job
 
@@ -136,7 +210,7 @@ class Store:
             # One active run, including across worker processes.
             if db.execute("SELECT 1 FROM phases WHERE status='running' LIMIT 1").fetchone():
                 return None
-            row = db.execute("""SELECT p.*,j.requirement,j.title,j.fingerprint,j.skill_version,j.agent_id
+            row = db.execute("""SELECT p.*,j.requirement,j.title,j.fingerprint,j.skill_version,j.agent_id,j.source_agent_id,j.call_budget,j.criteria,j.mode
                 FROM phases p JOIN jobs j ON j.id=p.job_id
                 WHERE p.status='queued' AND p.ready<=? AND j.status='queued'
                 ORDER BY j.created,p.seq LIMIT 1""",(now,)).fetchone()
@@ -145,6 +219,11 @@ class Store:
             if row["fingerprint"] != settings.fingerprint or row["skill_version"] != SKILL_VERSION:
                 db.execute("UPDATE phases SET status='failed',error='Configuration changed; recreate request' WHERE job_id=? AND seq=?", (row["job_id"],row["seq"]))
                 db.execute("UPDATE jobs SET status='failed',updated=? WHERE id=?",(now,row["job_id"]))
+                return None
+            reserved=db.execute("SELECT COALESCE(SUM(call_reservations),0) FROM runs WHERE job_id=?",(row["job_id"],)).fetchone()[0]
+            if settings.mode!="mock" and reserved>=row["call_budget"]:
+                db.execute("UPDATE phases SET status='blocked',error='Model call budget exhausted' WHERE job_id=? AND seq=?",(row["job_id"],row["seq"]))
+                db.execute("UPDATE jobs SET status='blocked',updated=? WHERE id=?",(now,row["job_id"]))
                 return None
             lease = uuid.uuid4().hex
             db.execute("""UPDATE phases SET status='running',attempts=attempts+1,lease=?,expires=?,error=NULL
@@ -155,7 +234,10 @@ class Store:
                 (lease,row["job_id"],row["seq"],row["attempts"]+1,now,0 if settings.mode=="mock" else 1))
             previous = [json.loads(x["output"]) for x in db.execute("SELECT output FROM phases WHERE job_id=? AND status='done' ORDER BY seq",(row["job_id"],))]
             agent = db.execute("SELECT instructions FROM agents WHERE id=?", (row["agent_id"],)).fetchone() if row["agent_id"] else None
-            return {**dict(row),"lease":lease,"previous":previous,"instructions":agent["instructions"] if agent else None}
+            source=db.execute("SELECT name,instructions,version FROM agents WHERE id=?",(row["source_agent_id"],)).fetchone() if row["source_agent_id"] else None
+            assets=[dict(r) for r in db.execute("SELECT s.slug,s.version,s.body,s.sha256 FROM custom_skills s JOIN job_skills j ON s.id=j.skill_id WHERE j.job_id=? ORDER BY s.slug,s.version",(row["job_id"],))]
+            return {**dict(row),"lease":lease,"previous":previous,"instructions":agent["instructions"] if agent else None,
+                    "source_agent":dict(source) if source else None,"custom_skills":assets}
 
     def finish(self, run, output=None, error=None, now=None):
         from .provider import validate_output
@@ -168,7 +250,11 @@ class Store:
                 self._fail_attempt(db,row,error[:300],now)
                 return
             output = validate_output(output, row["code"])
-            blocked = bool(output["blockers"])
+            job=db.execute("SELECT criteria,mode FROM jobs WHERE id=?",(row["job_id"],)).fetchone()
+            checks=evaluate(output,json.loads(job["criteria"]),job["mode"]) if row["code"]=="RUN" else []
+            if row["code"]=="RUN":
+                db.execute("UPDATE jobs SET evaluation=? WHERE id=?",(canonical(checks),row["job_id"]))
+            blocked = bool(output["blockers"]) or any(not c["passed"] for c in checks)
             db.execute("UPDATE phases SET status=?,output=?,lease=NULL,expires=NULL WHERE job_id=? AND seq=?",
                        ("blocked" if blocked else "done",canonical(output),row["job_id"],row["seq"]))
             db.execute("UPDATE runs SET status=?,finished=? WHERE id=?",("blocked" if blocked else "done",now,row["lease"]))
@@ -181,6 +267,17 @@ class Store:
             else:
                 state = "review"
             db.execute("UPDATE jobs SET status=?,updated=? WHERE id=?",(state,now,row["job_id"]))
+
+    def cancel(self,job_id):
+        with self.connection(True) as db:
+            row=db.execute("SELECT status FROM jobs WHERE id=?",(job_id,)).fetchone()
+            if not row:
+                raise KeyError("Request not found")
+            if row["status"] not in {"queued","blocked","review"}:
+                raise Conflict("Only queued, blocked or review jobs may be cancelled; a running model call cannot be interrupted")
+            db.execute("UPDATE phases SET status='cancelled' WHERE job_id=? AND status IN ('queued','pending')",(job_id,))
+            db.execute("UPDATE jobs SET status='cancelled',updated=? WHERE id=?",(time.time(),job_id))
+        return self.detail(job_id)
 
     def review(self, job_id, expected_digest, decision, note):
         if decision not in {"approve","reject"}:
@@ -199,8 +296,20 @@ class Store:
             if decision=="approve" and job["kind"]=="factory":
                 from .provider import validate_output
                 candidate = validate_output(outputs[-1],"F06")["candidate"]
-                db.execute("INSERT INTO agents VALUES(?,?,?,?,?,?,?,?)",
-                    (uuid.uuid4().hex,job_id,candidate["name"],candidate["instructions"],job["mode"],job["model"],1,now))
+                agent_id=uuid.uuid4().hex
+                parent=job["source_agent_id"]
+                family=agent_id
+                version=1
+                if parent:
+                    src=db.execute("SELECT family_id,version FROM agents WHERE id=?",(parent,)).fetchone()
+                    latest=db.execute("SELECT MAX(version) FROM agents WHERE family_id=?",(src["family_id"],)).fetchone()[0]
+                    if src["version"]!=latest:
+                        raise Conflict("A newer revision was approved; recreate from latest")
+                    family=src["family_id"]
+                    version=latest+1
+                db.execute("""INSERT INTO agents(id,job_id,name,instructions,mode,model,version,created,family_id,parent_id)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (agent_id,job_id,candidate["name"],candidate["instructions"],job["mode"],job["model"],version,now,family,parent))
             db.execute("UPDATE jobs SET status=?,reviewed=?,updated=?,review_note=?,review_digest=? WHERE id=?",
                        ("approved" if decision=="approve" else "rejected",now,now,note,expected_digest,job_id))
         return self.detail(job_id)

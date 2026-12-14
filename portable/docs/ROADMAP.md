@@ -6,6 +6,9 @@ Docker Compose (web/API/worker), SQLite local durable queue, six bounded enginee
 ## P1 / 0.2: Provider and agent engineering
 Provider/model registry with local-only egress controls, strict output schemas and evaluation golden cases; versioned SKILL.md import/export, agent revision history, candidate package export (text, schema, tests), explicit reviewer evidence, cost/token telemetry with budgets, cancel/retry and pagination. Evaluate Ollama on actual host and chosen cloud endpoint. Add deterministic tests for provider errors, timeout, malformed output, injection and resume. Acceptance: observed evaluation cases and usage, no hidden tool calls or self-approval.
 
+### V0.2 increment implemented in source
+Agent lineage, bounded SKILL.md text import, pinned revisions, literal tests, call reservations, local package export, cancellation and additive schema migration. Remaining P1: provider registry, full SKILL.md format and export, token/cost telemetry, semantic evaluations, pagination and real model verification. CI and independent review remain release gates.
+
 ## P2 / 0.3: Production-grade fleet
 PostgreSQL + migrations, durable queue and horizontal workers, idempotency keys, dead-letter and schedules, backup/restore drills, retention, per-user identity and RBAC, TLS reverse proxy, secrets store, metrics/tracing. Tool gateway with typed contracts, independent approval and budgets before enabling read-only MCP. No shell, browser or write tools by default. Acceptance: concurrent claims, restore, permissions, audit and security tests.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — lifecycle increment
+- Immutable agent lineage and revision approval; additive database migration.
+- Versioned text skill imports and per-job skill revision pinning.
+- Literal evaluation criteria, approval blocking on failures, conservative call budgets and cancellation.
+- Local JSON package export and corresponding React controls.
+- Real model evaluation, token/cost telemetry, provider registry and full skill format remain pending.
+
 ## 0.1.0 — initial development baseline
 - Separate portable Python/React stack, SQLite state machine and background worker.
 - Mock and OpenAI-compatible text adapters; six factory skills and human-approved text agent registry.

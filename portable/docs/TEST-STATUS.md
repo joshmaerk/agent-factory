@@ -1,3 +1,4 @@
 # Test status
 
-Included: nine deterministic Python unit tests, Docker Compose build and mock smoke test (authentication, full pipeline, review, registry, agent run). CI is configured to run on the pull request. At authoring time these tests have not been executed against Docker or a real model. Record actual Actions results and host/model validation before release. No claim of production readiness.
+V0.1: original nine Python tests and Docker mock smoke passed in GitHub Actions run 49346431995 (commit 16fea720833bb4aa8a39d0fea5ac452294c61fde).
+V0.2: six additional lifecycle tests included; CI must run again. Test actual migration from a v0.1 volume and real model separately before release. No claim of live model quality or production readiness.

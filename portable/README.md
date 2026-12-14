@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 0.1
+# Portable Agent Factory — MVP 0.2
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -20,10 +20,18 @@ The model adapter calls chat/completions once per attempt and accepts strict JSO
 
 ## Operations and boundaries
 - API and worker share a local named volume; SQLite WAL, atomic leases, one active run, at most three attempts per phase. Recovery may repeat an uncertain model request; no external actions are executed. Upstream usage/cost is not yet measured. Run ledger shows reserved requests, not billing.
-- Six factory phases, versioned built-in skills, checkpoint content, manual approval with snapshot SHA-256, registry of approved text-agent candidates and agent task execution. Registry version 1 records are immutable; updates/version evolution are backlog. Review identity is a shared local token, not per-user audit. Model quality checks are proposals, not executed tests.
+- Six factory phases, versioned built-in skills, checkpoint content, manual approval with snapshot SHA-256, registry of approved text-agent candidates and agent task execution. Approved versions are immutable; revisions use the latest approved parent, run through all six phases, and require manual approval. Existing versions remain runnable. Review identity is a shared local token, not per-user audit. Model quality checks are proposals, not executed tests.
 - Only localhost web port published; API is behind same-origin proxy. Do not expose publicly or put sensitive data into prompts. The PUBLIC/SYNTHETIC selector is self-declared, not automatic classification. No multiuser RBAC/TLS, encryption at rest, backup automation or retention yet.
 - Keep Docker volume on local disk, not a network filesystem. Back up with stack stopped and a verified volume backup; test restore before deleting anything. Never publish local DB, .env, model credentials or actual private task content.
 - Direct package versions pinned for initial build except type package ranges; lockfiles, dependency hashes, image digests, SBOM, scanner integration and upgrade policy are release work, not claimed complete.
+
+## V0.2 lifecycle
+- In Agent Registry choose **Neue Version entwickeln** to revise an approved agent. Concurrent drafts from the same parent cannot both be approved. Export approved text packages as JSON; no generated code is executed.
+- Import simple text SKILL.md in Skill Library (frontmatter name and description only). Each distinct revision is immutable; choose up to five exact revisions per job. Skills are text context, not executable tools.
+- Set an optional per-job call budget (1–18; defaults 18 for design, 3 for runs). The worker reserves before each live model attempt, including uncertain retries. Mock reserves zero. This is a conservative request count, not measured token usage or money.
+- Agent executions accept up to ten API literal contains/not_contains checks (one in the current UI). A failed check blocks approval. Mock checks are marked mock; no semantic or real-model quality claim.
+- Cancel queued, blocked or review jobs; active inference cannot be interrupted. Upgrade adds SQLite columns/tables without removing existing data; back up the stopped volume and update API and worker together.
+- Text package export contains the approved design and requirement: store locally, never push private content to a public repo.
 
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`

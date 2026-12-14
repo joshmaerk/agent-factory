@@ -37,4 +37,12 @@ assert api("jobs/"+j["id"]+"/review","POST",{"decision":"approve","digest":d["di
 agent=next(a for a in api("agents") if a["job_id"]==j["id"])
 j2=api("jobs","POST",{"title":"CI agent run","requirement":"Synthetic test","data_class":"SYNTHETIC","agent_id":agent["id"]})
 assert len(wait(j2)["phases"])==1
+asset=api("custom-skills","POST",{"markdown":"---\nname: smoke-skill\ndescription: Synthetic test\n---\nText only."})
+rev=api("jobs","POST",{"title":"CI revision","requirement":"Improve clarity","data_class":"SYNTHETIC","source_agent_id":agent["id"],"skill_ids":[asset["id"]]})
+rd=wait(rev)
+assert rd["skills"][0]["id"]==asset["id"]
+assert api("jobs/"+rev["id"]+"/review","POST",{"decision":"approve","digest":rd["digest"],"note":"CI revision"})["status"]=="approved"
+assert api("jobs/"+rev["id"]+"/package")["agent"]["version"]==2
+check=api("jobs","POST",{"title":"CI check","requirement":"Synthetic","data_class":"SYNTHETIC","agent_id":agent["id"],"criteria":[{"operator":"contains","text":"DEMO"}]})
+assert wait(check)["evaluation"][0]["passed"]
 print("PASS: UI, health, auth, six phases, approval, registry and agent run")

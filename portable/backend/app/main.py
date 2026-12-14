@@ -3,9 +3,21 @@ from hmac import compare_digest
 from typing import Literal
 from fastapi import FastAPI, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
 from .settings import Settings
 from .store import Store, Conflict
 from .catalog import SKILLS, SKILL_VERSION, MAX_ATTEMPTS
+
+AssetId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
+
+class Criterion(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    operator: Literal["contains","not_contains"]
+    text: str=Field(min_length=1,max_length=200)
+
+class SkillImport(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    markdown: str=Field(min_length=1,max_length=12000)
 
 class RequestBody(BaseModel):
     model_config=ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -13,6 +25,10 @@ class RequestBody(BaseModel):
     requirement: str = Field(min_length=1,max_length=12000)
     agent_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     data_class: Literal["SYNTHETIC","PUBLIC"]
+    source_agent_id: AssetId | None = None
+    skill_ids: list[AssetId] = Field(default_factory=list,max_length=5)
+    criteria: list[Criterion] = Field(default_factory=list,max_length=10)
+    call_budget: int | None = Field(default=None,ge=1,le=18,strict=True)
 
 class ReviewBody(BaseModel):
     model_config=ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -29,7 +45,7 @@ def create_app(settings=None):
             raise RuntimeError("Set FACTORY_TOKEN (at least 24 characters)")
         store.init()
         yield
-    app=FastAPI(title="Portable Agent Factory",version="0.1.0",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="0.2.0",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -45,6 +61,8 @@ def create_app(settings=None):
             raise HTTPException(404,"Not found")
         except Conflict as exc:
             raise HTTPException(409,str(exc))
+        except ValueError as exc:
+            raise HTTPException(422,str(exc))
 
     @app.get("/api/health")
     def health():
@@ -60,6 +78,14 @@ def create_app(settings=None):
     def skills():
         return [{"id":k,"name":v[0],"method":v[1],"version":SKILL_VERSION} for k,v in SKILLS.items()]
 
+    @app.get("/api/custom-skills",dependencies=protected)
+    def custom_skills():
+        return store.custom_skills()
+
+    @app.post("/api/custom-skills",status_code=201,dependencies=protected)
+    def import_skill(body:SkillImport):
+        return translate(lambda:store.import_skill(body.markdown))
+
     @app.get("/api/agents",dependencies=protected)
     def agents():
         return store.agents()
@@ -70,11 +96,27 @@ def create_app(settings=None):
 
     @app.post("/api/jobs",status_code=201,dependencies=protected)
     def create(body:RequestBody):
-        return translate(lambda:store.create(body.title,body.requirement,settings,body.agent_id))
+        return translate(lambda:store.create(body.title,body.requirement,settings,body.agent_id,
+            body.source_agent_id,body.skill_ids,[c.model_dump() for c in body.criteria],body.call_budget))
 
     @app.get("/api/jobs/{job_id}",dependencies=protected)
     def get(job_id:str):
         return translate(lambda:store.detail(job_id))
+
+    @app.post("/api/jobs/{job_id}/cancel",dependencies=protected)
+    def cancel(job_id:str):
+        return translate(lambda:store.cancel(job_id))
+
+    @app.get("/api/jobs/{job_id}/package",dependencies=protected)
+    def package(job_id:str):
+        def build():
+            job=store.detail(job_id)
+            if job["status"]!="approved" or job["kind"]!="factory":
+                raise Conflict("Only approved factory designs can be exported")
+            agent=next(a for a in store.agents() if a["job_id"]==job_id)
+            return {"format":"portable-agent-package-v1","agent":agent,"design":job,
+                    "external_tools":False,"note":"Text only; not executable code or proof of model quality"}
+        return translate(build)
 
     @app.post("/api/jobs/{job_id}/review",dependencies=protected)
     def review(job_id:str,body:ReviewBody):
