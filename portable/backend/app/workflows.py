@@ -5,6 +5,7 @@ import uuid
 from .catalog import SKILL_VERSION
 from .store import Conflict,canonical,digest
 from .models import resolve_settings
+from . import knowledge,websearch
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS workflow_templates (
@@ -29,6 +30,9 @@ CREATE INDEX IF NOT EXISTS workflow_run_queue ON workflow_runs(status,created);
 def init(store):
     with store.connection() as db:
         db.executescript(SCHEMA)
+    with store.connection(True) as db:
+        columns={r['name'] for r in db.execute('PRAGMA table_info(workflow_runs)')}
+        if 'evidence' not in columns: db.execute('ALTER TABLE workflow_runs ADD COLUMN evidence TEXT')
 
 def as_template(row):
     t=dict(row)
@@ -81,6 +85,7 @@ def _detail(db,rid):
     run=db.execute("SELECT * FROM workflow_runs WHERE id=?",(rid,)).fetchone()
     if not run: raise KeyError("Workflow run")
     result=dict(run)
+    result["evidence"]=json.loads(result["evidence"]) if result["evidence"] else None
     t=db.execute("SELECT * FROM workflow_templates WHERE id=?",(run["template_id"],)).fetchone()
     result["template"]=as_template(t)
     rows={r["seq"]:dict(r) for r in db.execute("""SELECT w.seq,w.job_id,j.status,j.review_note,j.review_digest,
@@ -109,9 +114,42 @@ def runs(store):
             FROM workflow_runs r JOIN workflow_templates t ON t.id=r.template_id
             ORDER BY r.created DESC LIMIT 100""")]
 
-def start(store,registry,template_id,objective,data_class):
+def start(store,registry,template_id,objective,data_class,document_ids=(),search_query=None,providers=None):
     if not isinstance(objective,str) or not 1<=len(objective.strip())<=4000 or data_class not in {"PUBLIC","SYNTHETIC"}:
         raise Conflict("Objective and allowed data class required")
+    if len(document_ids)>10 or len(set(document_ids))!=len(document_ids):
+        raise Conflict("Choose at most ten unique documents")
+    if search_query is not None and not 1<=len(search_query.strip())<=500:
+        raise Conflict("Search query 1–500 characters required")
+    if (document_ids or search_query) and providers is None:
+        raise Conflict("Provider registry unavailable")
+    # Read configuration and grants before any outbound request. No write lock over HTTP.
+    with store.connection() as db:
+        t=db.execute("SELECT * FROM workflow_templates WHERE id=?",(template_id,)).fetchone()
+        if not t: raise KeyError("Workflow template")
+        stages=json.loads(t["stages"])
+        if t["skill_version"]!=SKILL_VERSION or any(registry.resolve(s["fingerprint"]) is None for s in stages):
+            raise Conflict("Template configuration changed; create a new revision")
+        if db.execute("SELECT count(*) FROM workflow_runs WHERE status='active'").fetchone()[0]>=20:
+            raise Conflict("Maximum 20 active workflows")
+        if document_ids and not all(knowledge.allowed(db,s["agent_id"],document_ids) for s in stages):
+            raise Conflict("Every workflow agent must have grants for all shared documents")
+    evidence=None
+    if document_ids or search_query:
+        evidence={"knowledge":None,"web":None}
+        if document_ids:
+            index=providers.index(store)
+            sources=knowledge.search(store,index,stages[0]["agent_id"],list(document_ids),objective)
+            if not sources: raise Conflict("No matching workflow document source")
+            evidence["knowledge"]={"document_ids":list(document_ids),"embedding":index.identity,
+                                   "data_class":data_class,"sources":sources}
+        if search_query:
+            profile=providers.resolve(store,"search")
+            if profile["provider"]=="mock" and stages[0]["mode"]!="mock":
+                raise Conflict("Mock search cannot be sent to a live workflow")
+            result=websearch.search(store,search_query,data_class,profile)
+            if not result["results"]: raise Conflict("No workflow web results")
+            evidence["web"]=result
     now=time.time();rid=uuid.uuid4().hex
     with store.connection(True) as db:
         t=db.execute("SELECT * FROM workflow_templates WHERE id=?",(template_id,)).fetchone()
@@ -120,8 +158,10 @@ def start(store,registry,template_id,objective,data_class):
             raise Conflict("Template configuration changed; create a new revision")
         if db.execute("SELECT count(*) FROM workflow_runs WHERE status='active'").fetchone()[0]>=20:
             raise Conflict("Maximum 20 active workflows")
-        db.execute("""INSERT INTO workflow_runs(id,template_id,objective,data_class,status,created,updated)
-            VALUES(?,?,?,?,'active',?,?)""",(rid,template_id,objective.strip(),data_class,now,now))
+        if document_ids and not all(knowledge.allowed(db,s["agent_id"],document_ids) for s in json.loads(t["stages"])):
+            raise Conflict("Workflow knowledge permission changed")
+        db.execute("""INSERT INTO workflow_runs(id,template_id,objective,data_class,status,created,updated,evidence)
+            VALUES(?,?,?,?,'active',?,?,?)""",(rid,template_id,objective.strip(),data_class,now,now,canonical(evidence) if evidence else None))
         return _detail(db,rid)
 
 def stop(db,rid,status,reason,now):
@@ -161,13 +201,19 @@ def advance(store,registry):
                     continue
                 context=canonical({"source_job_id":linked["id"],"review_digest":linked["review_digest"],
                                    "summary":prior["summary"],"content":prior["content"]})
+            evidence=json.loads(run["evidence"]) if run["evidence"] else {}
+            docs=evidence.get("knowledge")
+            if docs and not knowledge.allowed(db,stage["agent_id"],docs["document_ids"]):
+                stop(db,rid,"stopped","Workflow knowledge grant revoked",now);changed+=1
+                continue
             jid=uuid.uuid4().hex
             requirement=canonical({"workflow_objective":run["objective"],"stage_instruction":stage["instruction"]})
             db.execute("""INSERT INTO jobs(id,title,requirement,kind,agent_id,mode,model,fingerprint,skill_version,
-                status,created,updated,call_budget,model_profile,workflow_context)
-                VALUES(?,?,?,'agent',?,?,?,?,?,'queued',?,?,?,?,?)""",
+                status,created,updated,call_budget,model_profile,workflow_context,knowledge_context,web_context)
+                VALUES(?,?,?,'agent',?,?,?,?,?,'queued',?,?,?,?,?,?,?)""",
                 (jid,(run["name"]+" · "+str(seq+1)+" / "+str(len(stages)))[:100],requirement,stage["agent_id"],
-                 model.mode,model.model,model.fingerprint,SKILL_VERSION,now,now,stage["call_budget"],model.profile_id,context))
+                 model.mode,model.model,model.fingerprint,SKILL_VERSION,now,now,stage["call_budget"],model.profile_id,context,
+                 canonical(docs) if docs else None,canonical(evidence["web"]) if evidence.get("web") else None))
             db.execute("INSERT INTO phases(job_id,seq,code,status) VALUES(?,0,'RUN','queued')",(jid,))
             db.execute("INSERT INTO workflow_steps VALUES(?,?,?,?)",(rid,seq,jid,now))
             db.execute("UPDATE workflow_runs SET cursor=?,updated=? WHERE id=?",(seq,now,rid))

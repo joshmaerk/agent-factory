@@ -85,6 +85,8 @@ class WorkflowStartBody(BaseModel):
     template_id: AssetId
     objective: str=Field(min_length=1,max_length=4000)
     data_class: Literal["SYNTHETIC","PUBLIC"]
+    document_ids: list[Annotated[str,Field(pattern=r"^[a-f0-9-]{36}$")]]=Field(default_factory=list,max_length=10)
+    search_query: str | None=Field(default=None,min_length=1,max_length=500)
 
 DocId = Annotated[str, Field(pattern=r"^[a-f0-9-]{36}$")]
 
@@ -182,7 +184,7 @@ def create_app(settings=None):
         engineering.init(store)
         provider_profiles.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.1",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.2",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -334,7 +336,7 @@ def create_app(settings=None):
 
     @app.post("/api/workflow-runs",status_code=201,dependencies=protected)
     def start_workflow(body:WorkflowStartBody):
-        return translate(lambda:workflows.start(store,registry,**body.model_dump()))
+        return translate(lambda:index_action(lambda:workflows.start(store,registry,**body.model_dump(),providers=providers)))
 
     @app.get("/api/workflow-runs/{rid}",dependencies=protected)
     def workflow_detail(rid:str):

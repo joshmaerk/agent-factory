@@ -206,3 +206,25 @@ if any(p["id"]=="ci-search" for p in options["search"]["profiles"]):
     finally:
         api("provider-profiles","POST",{"selections":{"embedding":"default","search":"default"}})
     print("PASS: persisted embedding/search selection, profile snapshot and atomic rejection")
+
+# Shared workflow evidence is retrieved once and remains identical in every child.
+tpl=api("workflow-templates","POST",{"name":"CI research workflow","stages":[
+    {"agent_id":agent["id"],"model_profile":"default","instruction":"Analyze","call_budget":1},
+    {"agent_id":agent["id"],"model_profile":"default","instruction":"Review","call_budget":1}]})
+lib=api("knowledge")
+doc=next(d for d in lib["documents"] if d["name"]=="Synthetic revenue.txt")
+api("knowledge/grants","POST",{"agent_id":agent["id"],"document_id":doc["id"],"enabled":True})
+wr=api("workflow-runs","POST",{"template_id":tpl["id"],"objective":"Umsatz Revenue","data_class":"SYNTHETIC",
+    "document_ids":[doc["id"]],"search_query":"Synthetic research"})
+assert wr["evidence"]["knowledge"]["sources"] and wr["evidence"]["web"]["provider"]=="mock"
+first=None
+for i in range(2):
+    wd,step=wait_step(wr["id"],i)
+    child=api("jobs/"+step["job_id"])
+    assert child["knowledge_context"]==wr["evidence"]["knowledge"]
+    assert child["web_context"]==wr["evidence"]["web"]
+    assert "[S1]" in step["output"]["content"] and "[W1]" in step["output"]["content"]
+    if i: assert child["workflow_context"]["source_job_id"]==first
+    first=step["job_id"]
+    api("jobs/"+step["job_id"]+"/review","POST",{"decision":"approve","digest":step["approval_digest"],"note":"CI shared sources"})
+print("PASS: workflow shared RAG and web snapshot, stable citations, approval handoff")
