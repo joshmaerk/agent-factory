@@ -1,0 +1,40 @@
+"""Run against the loopback Compose port; requires mock mode."""
+import json, os, time, urllib.request, urllib.error
+base=os.getenv("SMOKE_URL","http://127.0.0.1:8080")
+token=os.environ["FACTORY_TOKEN"]
+def api(path,method="GET",body=None,auth=True):
+    r=urllib.request.Request(base+"/api/"+path,method=method,
+        headers={"Content-Type":"application/json",**({"Authorization":"Bearer "+token} if auth else {})},
+        data=None if body is None else json.dumps(body).encode())
+    with urllib.request.urlopen(r,timeout=10) as res:
+        return json.load(res)
+for _ in range(60):
+    try:
+        assert api("health",auth=False)["status"]=="ok"
+        break
+    except (OSError,AssertionError):
+        time.sleep(2)
+else: raise RuntimeError("API health timeout")
+with urllib.request.urlopen(base+"/",timeout=10) as r:
+    assert "Agent Factory" in r.read().decode()
+try:
+    api("jobs",auth=False)
+    raise AssertionError("Anonymous API access allowed")
+except urllib.error.HTTPError as e:
+    assert e.code==401
+assert api("config")["mode"]=="mock"
+j=api("jobs","POST",{"title":"CI mock","requirement":"Synthetic reporting agent","data_class":"SYNTHETIC"})
+def wait(j):
+    for _ in range(60):
+        d=api("jobs/"+j["id"])
+        if d["status"]=="review": return d
+        assert d["status"] not in {"blocked","failed"},d["status"]
+        time.sleep(1)
+    raise RuntimeError("Worker timeout")
+d=wait(j)
+assert len(d["phases"])==6 and len(d["runs"])==6
+assert api("jobs/"+j["id"]+"/review","POST",{"decision":"approve","digest":d["digest"],"note":"CI smoke"})["status"]=="approved"
+agent=next(a for a in api("agents") if a["job_id"]==j["id"])
+j2=api("jobs","POST",{"title":"CI agent run","requirement":"Synthetic test","data_class":"SYNTHETIC","agent_id":agent["id"]})
+assert len(wait(j2)["phases"])==1
+print("PASS: UI, health, auth, six phases, approval, registry and agent run")

@@ -1,0 +1,33 @@
+# Portable Agent Factory — MVP 0.1
+
+Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
+
+## Start locally
+Requirements: Docker with Compose v2 and Python for token generation.
+1. Open a terminal in this directory.
+2. Copy .env.example to .env (PowerShell: Copy-Item .env.example .env; macOS/Linux: cp .env.example .env).
+3. Generate a random token with `python -c "import secrets; print(secrets.token_hex(32))"`. Put it in FACTORY_TOKEN in .env. Do not commit .env.
+4. Run `docker compose up -d --build`.
+5. Open http://localhost:8080 and enter the token. Default is MOCK: no model calls, no AI-generated output.
+6. Submit a synthetic request, inspect six checkpoints, approve the result, then run the registered demo agent.
+
+Logs: `docker compose logs -f worker api`. Stop: `docker compose down` (data retained). Never run down -v unless deleting all data is intended.
+
+## Enable a real model (optional)
+Set FACTORY_PROVIDER=openai-compatible, MODEL_BASE_URL ending in /v1, MODEL_NAME, and for a cloud provider MODEL_API_KEY. HTTPS is required when a key is set. Use only a trusted endpoint. For a host Ollama server with its OpenAI-compatible API, use http://host.docker.internal:11434/v1 and an installed model name; leave MODEL_API_KEY empty. The host service must be reachable from Docker; do not expose Ollama to untrusted networks. Alternatively attach a trusted local model container in a private Docker network. Restart both API and worker with `docker compose up -d --force-recreate`. Existing queued jobs with changed provider config fail closed; create new ones. Demo agents cannot run against a live provider.
+
+The model adapter calls chat/completions once per attempt and accepts strict JSON. Some providers/models require different parameters or structured output options; test your model before relying on it. No arbitrary tools, browser, shell, MCP, GitHub writes or code execution. LLM outputs are untrusted drafts.
+
+## Operations and boundaries
+- API and worker share a local named volume; SQLite WAL, atomic leases, one active run, at most three attempts per phase. Recovery may repeat an uncertain model request; no external actions are executed. Upstream usage/cost is not yet measured. Run ledger shows reserved requests, not billing.
+- Six factory phases, versioned built-in skills, checkpoint content, manual approval with snapshot SHA-256, registry of approved text-agent candidates and agent task execution. Registry version 1 records are immutable; updates/version evolution are backlog. Review identity is a shared local token, not per-user audit. Model quality checks are proposals, not executed tests.
+- Only localhost web port published; API is behind same-origin proxy. Do not expose publicly or put sensitive data into prompts. The PUBLIC/SYNTHETIC selector is self-declared, not automatic classification. No multiuser RBAC/TLS, encryption at rest, backup automation or retention yet.
+- Keep Docker volume on local disk, not a network filesystem. Back up with stack stopped and a verified volume backup; test restore before deleting anything. Never publish local DB, .env, model credentials or actual private task content.
+- Direct package versions pinned for initial build except type package ranges; lockfiles, dependency hashes, image digests, SBOM, scanner integration and upgrade policy are release work, not claimed complete.
+
+## Test
+`docker compose run --rm --no-deps api python -m unittest discover -s tests -v`
+With mock stack running, export the same FACTORY_TOKEN locally and run `python scripts/smoke.py`. CI builds the images, runs unit tests and the mock API smoke test. Do not interpret that as real model evaluation.
+
+## Engineering
+See [ROADMAP](docs/ROADMAP.md), [HANDOVER](HANDOVER.md), [AGENTS](AGENTS.md). Use the root GitHub Copilot prompt /start-portable-agent-factory. Keep native Power Platform files outside this module unchanged.

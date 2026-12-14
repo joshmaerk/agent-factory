@@ -1,0 +1,48 @@
+name: portable-agent-factory
+services:
+  api:
+    build: ./backend
+    environment:
+      FACTORY_DB: /data/factory.sqlite3
+      FACTORY_TOKEN: ${FACTORY_TOKEN:?Set FACTORY_TOKEN in local .env}
+      FACTORY_PROVIDER: ${FACTORY_PROVIDER:-mock}
+      MODEL_NAME: ${MODEL_NAME:-}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+    volumes:
+      - factory-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+  worker:
+    build: ./backend
+    command: ["python","-m","app.worker"]
+    environment:
+      FACTORY_DB: /data/factory.sqlite3
+      FACTORY_PROVIDER: ${FACTORY_PROVIDER:-mock}
+      MODEL_NAME: ${MODEL_NAME:-}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - factory-data:/data
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${FACTORY_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  factory-data:

@@ -1,0 +1,16 @@
+# Development roadmap — portable Agent Factory
+
+## P0 / 0.1: Foundation (initial implementation)
+Docker Compose (web/API/worker), SQLite local durable queue, six bounded engineering phases, approval and registry, mock adapter, OpenAI-compatible adapter, React control center, unit/smoke tests. Acceptance: clean compose build; mock pipeline survives restart; unapproved candidate cannot run; invalid token/lease/digest rejected; no public bind. Actual CI and model tests required before release.
+
+## P1 / 0.2: Provider and agent engineering
+Provider/model registry with local-only egress controls, strict output schemas and evaluation golden cases; versioned SKILL.md import/export, agent revision history, candidate package export (text, schema, tests), explicit reviewer evidence, cost/token telemetry with budgets, cancel/retry and pagination. Evaluate Ollama on actual host and chosen cloud endpoint. Add deterministic tests for provider errors, timeout, malformed output, injection and resume. Acceptance: observed evaluation cases and usage, no hidden tool calls or self-approval.
+
+## P2 / 0.3: Production-grade fleet
+PostgreSQL + migrations, durable queue and horizontal workers, idempotency keys, dead-letter and schedules, backup/restore drills, retention, per-user identity and RBAC, TLS reverse proxy, secrets store, metrics/tracing. Tool gateway with typed contracts, independent approval and budgets before enabling read-only MCP. No shell, browser or write tools by default. Acceptance: concurrent claims, restore, permissions, audit and security tests.
+
+## P3 / 0.4: Engineering factory and fleet integrations
+GitHub PR generation only with explicit scoped permissions and human review; agent/skill package build, isolated test sandbox, evaluation gates, rollback and controlled releases. Optional external integrations after risk review. Add docs/security/dependency maintenance agents and scheduled deterministic checks. Acceptance: reproducible build with lockfiles/image digests, SBOM/scanning, CI and release evidence, integration sandbox; no automatic production deploy.
+
+## Decision record
+Start with local SQLite to minimize operations, not for distributed scaling. Worker separates inference from API. Model settings are operator-controlled; no per-task URL, network tools or code execution. Human approval registers an immutable text candidate, not an installed autonomous program. Use a separate directory and branch to preserve the existing edition. All public repository content must remain generic. No Dataverse dependencies.
