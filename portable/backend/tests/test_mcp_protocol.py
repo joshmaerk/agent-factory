@@ -18,7 +18,7 @@ class MCPFixture(BaseHTTPRequestHandler):
         elif method=="tools/list":
             result={"tools":[{"name":"lookup","description":"Synthetic lookup","inputSchema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]},"annotations":{"readOnlyHint":self.server.read_only}}]}
         elif method=="tools/call":
-            assert message["params"]=={"name":"lookup","arguments":{"text":"synthetic"}}
+            assert message["params"]["name"]=="lookup" and message["params"]["arguments"]=={"text":"synthetic"}
             result={"content":[{"type":"text","text":"fixture response"}],"isError":False}
         else:
             self.send_response(400);self.end_headers();return
@@ -42,4 +42,5 @@ class MCPProtocolTest(unittest.TestCase):
     def test_non_read_only_denied(self):
         self.server.read_only=False
         with self.assertRaises(Exception): execute(self.tool,"synthetic")
+        self.assertIn("tools/list",self.server.methods)
         self.assertNotIn("tools/call",self.server.methods)

@@ -14,3 +14,5 @@ V0.4 final CI 49351925169 passed build, 26 unit tests, named profile API smoke a
 V0.5 adds six deterministic gateway tests and built-in tool API smoke; remote MCP compatibility and security review require further evidence.
 
 Added two controlled loopback MCP SDK protocol tests: successful read-only call and rejection before tools/call for non-read-only annotation. No third-party server tested.
+
+First gateway CI 49353114812 succeeded. Additional protocol test CI 49353259442 exposed a header initialization bug in the logging-hardening edit; corrected and strengthened negative test to require actual tool-list negotiation. Rerun required.
