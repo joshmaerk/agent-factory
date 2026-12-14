@@ -99,7 +99,7 @@ class Store:
                         "schedule_id":"TEXT REFERENCES schedules(id)",
                         "model_profile":"TEXT NOT NULL DEFAULT 'default'",
                         "workflow_context":"TEXT",
-                        "knowledge_context":"TEXT"},
+                        "knowledge_context":"TEXT","web_context":"TEXT"},
                 "schedules":{"model_profile":"TEXT NOT NULL DEFAULT 'default'"},
                 "agents":{"family_id":"TEXT","parent_id":"TEXT REFERENCES agents(id)"},
                 "runs":{"prompt_tokens":"INTEGER","completion_tokens":"INTEGER"}
@@ -129,7 +129,7 @@ class Store:
             return [dict(r) for r in db.execute("SELECT * FROM custom_skills ORDER BY slug,version DESC")]
 
     def create(self, title, requirement, settings, agent_id=None, source_agent_id=None,
-               skill_ids=(), criteria=(), call_budget=None, knowledge_context=None):
+               skill_ids=(), criteria=(), call_budget=None, knowledge_context=None, web_context=None):
         if agent_id and source_agent_id:
             raise Conflict("Choose execution or revision, not both")
         if len(skill_ids)>5 or len(set(skill_ids))!=len(skill_ids) or len(criteria)>10:
@@ -176,6 +176,9 @@ class Store:
                        (source_agent_id,call_budget,canonical(list(criteria)),settings.profile_id,job_id))
             if knowledge_context:
                 db.execute("UPDATE jobs SET knowledge_context=? WHERE id=?",(canonical(knowledge_context),job_id))
+            if web_context:
+                if not agent_id: raise Conflict("Search synthesis requires an approved agent")
+                db.execute("UPDATE jobs SET web_context=? WHERE id=?",(canonical(web_context),job_id))
             db.executemany("INSERT INTO job_skills VALUES(?,?)",[(job_id,k) for k in skill_ids])
             db.executemany("INSERT INTO phases(job_id,seq,code,status) VALUES(?,?,?,?)",
                 [(job_id,i,code,"queued" if i == 0 else "pending") for i,code in enumerate(codes)])
@@ -200,6 +203,7 @@ class Store:
                 raise KeyError("Request not found")
             job = dict(row)
             job.pop("fingerprint")
+            job["web_context"]=json.loads(job["web_context"]) if job["web_context"] else None
             job["knowledge_context"]=json.loads(job["knowledge_context"]) if job["knowledge_context"] else None
             job["workflow_context"]=json.loads(job["workflow_context"]) if job["workflow_context"] else None
             job["criteria"]=json.loads(job["criteria"])
@@ -233,7 +237,7 @@ class Store:
             # One active run, including across worker processes.
             if db.execute("SELECT 1 FROM phases WHERE status='running' LIMIT 1").fetchone():
                 return None
-            row = db.execute("""SELECT p.*,j.requirement,j.title,j.fingerprint,j.skill_version,j.agent_id,j.source_agent_id,j.call_budget,j.criteria,j.mode,j.workflow_context,j.knowledge_context
+            row = db.execute("""SELECT p.*,j.requirement,j.title,j.fingerprint,j.skill_version,j.agent_id,j.source_agent_id,j.call_budget,j.criteria,j.mode,j.workflow_context,j.knowledge_context,j.web_context
                 FROM phases p JOIN jobs j ON j.id=p.job_id
                 WHERE p.status='queued' AND p.ready<=? AND j.status='queued'
                 ORDER BY j.created,p.seq LIMIT 1""",(now,)).fetchone()
@@ -270,7 +274,7 @@ class Store:
             return {**dict(row),"lease":lease,"previous":previous,"instructions":agent["instructions"] if agent else None,
                     "source_agent":dict(source) if source else None,"custom_skills":assets,
                     "workflow_context":json.loads(row["workflow_context"]) if row["workflow_context"] else None,
-                    "knowledge_context":knowledge}
+                    "knowledge_context":knowledge,"web_context":json.loads(row["web_context"]) if row["web_context"] else None}
 
     def finish(self, run, output=None, error=None, now=None, usage=None):
         from .provider import validate_output

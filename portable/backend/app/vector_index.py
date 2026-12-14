@@ -6,11 +6,12 @@ import re
 import json
 import urllib.request
 import urllib.error
+from urllib.parse import urlsplit
 from .provider import NoRedirect
 
-def request(url,method="GET",body=None):
+def request(url,method="GET",body=None,headers=None):
     req=urllib.request.Request(url,method=method,data=None if body is None else json.dumps(body).encode(),
-        headers={"Content-Type":"application/json"})
+        headers={"Content-Type":"application/json",**(headers or {})})
     with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(req,timeout=20) as r:
         raw=r.read(8*1024*1024+1)
     if len(raw)>8*1024*1024: raise ValueError("Oversized index response")
@@ -20,9 +21,20 @@ class Embedder:
     def __init__(self):
         self.mode=os.getenv("RAG_EMBEDDING_MODE","lexical")
         self.model=os.getenv("RAG_EMBEDDING_MODEL","")
-        if self.mode not in {"lexical","ollama"} or self.mode=="ollama" and not self.model:
+        self.base=os.getenv("RAG_EMBEDDING_BASE_URL","").rstrip("/")
+        self.key=os.getenv("RAG_EMBEDDING_API_KEY","")
+        if self.mode not in {"lexical","ollama","openai-compatible"} or self.mode!="lexical" and not self.model:
             raise ValueError("Invalid embedding mode/model")
-        self.identity="lexical-hash-v1-384" if self.mode=="lexical" else "ollama:"+self.model
+        if self.mode=="lexical":
+            self.identity="lexical-hash-v1-384"
+        elif self.mode=="ollama":
+            if self.base or self.key: raise ValueError("Ollama uses fixed local host endpoint")
+            self.identity="ollama:"+self.model
+        else:
+            p=urlsplit(self.base)
+            if not p.hostname or p.username or p.password or p.query or p.fragment or (p.scheme!="https" and not (p.scheme=="http" and p.hostname=="host.docker.internal" and not self.key)):
+                raise ValueError("Trusted HTTPS embedding endpoint required")
+            self.identity="compatible:"+self.model+":"+hashlib.sha256(self.base.encode()).hexdigest()[:16]
     def vectors(self,texts):
         if self.mode=="lexical":
             result=[]
@@ -33,8 +45,15 @@ class Embedder:
                 norm=math.sqrt(sum(x*x for x in v))
                 result.append([x/(norm or 1) for x in v])
             return result
-        data=request("http://host.docker.internal:11434/api/embed","POST",{"model":self.model,"input":texts,"truncate":False})
-        vs=data["embeddings"]
+        if self.mode=="ollama":
+            data=request("http://host.docker.internal:11434/api/embed","POST",{"model":self.model,"input":texts,"truncate":False})
+            vs=data["embeddings"]
+        else:
+            data=request(self.base+"/embeddings","POST",{"model":self.model,"input":texts},
+                         {"Authorization":"Bearer "+self.key} if self.key else {})
+            rows=data["data"]
+            if sorted(r["index"] for r in rows)!=list(range(len(texts))): raise ValueError("Invalid embedding indices")
+            vs=[r["embedding"] for r in sorted(rows,key=lambda r:r["index"])]
         if not isinstance(vs,list) or len(vs)!=len(texts) or not vs or not 1<=len(vs[0])<=4096:
             raise ValueError("Invalid embeddings")
         if any(len(v)!=len(vs[0]) or any(type(x) not in {int,float} or not math.isfinite(x) for x in v) for v in vs):

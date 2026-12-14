@@ -18,6 +18,11 @@ services:
       MCP_TOOLS_JSON: ${MCP_TOOLS_JSON:-[]}
       RAG_EMBEDDING_MODE: ${RAG_EMBEDDING_MODE:-lexical}
       RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-}
+      RAG_EMBEDDING_BASE_URL: ${RAG_EMBEDDING_BASE_URL:-}
+      RAG_EMBEDDING_API_KEY: ${RAG_EMBEDDING_API_KEY:-}
+      SEARCH_PROVIDER: ${SEARCH_PROVIDER:-disabled}
+      SEARCH_BASE_URL: ${SEARCH_BASE_URL:-}
+      SEARCH_API_KEY: ${SEARCH_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

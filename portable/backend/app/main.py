@@ -10,8 +10,8 @@ from .store import Store, Conflict
 from .fleet import schedules, create_schedule, set_enabled, metrics
 from .catalog import SKILLS, SKILL_VERSION, MAX_ATTEMPTS
 from . import tools_gateway as gateway
-from . import workflows,knowledge
-from .vector_index import Qdrant
+from . import workflows,knowledge,routing,websearch
+from .vector_index import Qdrant,Embedder
 import base64
 import binascii
 
@@ -112,9 +112,24 @@ class KnowledgeQuery(BaseModel):
     query: str=Field(min_length=1,max_length=4000)
 
 class KnowledgeJob(KnowledgeQuery):
-    model_profile: str=Field(default="default",pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    model_profile: str | None=Field(default=None,pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
     title: str=Field(min_length=1,max_length=100)
     data_class: Literal["PUBLIC","SYNTHETIC"]
+
+class RoutesBody(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    routes: dict[str,str]
+
+class WebSearchBody(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    query: str=Field(min_length=1,max_length=500)
+    data_class: Literal["PUBLIC","SYNTHETIC"]
+
+class WebSearchJob(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    search_id: AssetId
+    agent_id: AssetId
+    model_profile: str | None=None
 
 class ReviewBody(BaseModel):
     model_config=ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -135,8 +150,10 @@ def create_app(settings=None):
         gateway.init(store)
         workflows.init(store)
         knowledge.init(store)
+        routing.init(store)
+        websearch.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="0.7.0",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="0.8.0",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -170,6 +187,30 @@ def create_app(settings=None):
         except (Conflict,KeyError,ValueError): raise
         except Exception: raise HTTPException(503,"Knowledge index or embedding provider unavailable")
 
+    @app.get("/api/routing",dependencies=protected)
+    def model_routes():
+        e=Embedder()
+        return {"routes":routing.routes(store),"embedding":{"mode":e.mode,"model":e.model,"identity":e.identity},
+                "search":websearch.configuration()}
+
+    @app.post("/api/routing",dependencies=protected)
+    def set_routes(body:RoutesBody):
+        return translate(lambda:routing.configure(store,registry,body.routes))
+
+    @app.post("/api/web-search",dependencies=protected)
+    def web_search(body:WebSearchBody):
+        return translate(lambda:index_action(lambda:websearch.search(store,body.query)))
+
+    @app.post("/api/web-search/jobs",status_code=201,dependencies=protected)
+    def web_search_job(body:WebSearchJob):
+        def create():
+            search=websearch.get(store,body.search_id)
+            if not search["results"]: raise Conflict("No search results")
+            model=routing.select(store,registry,"search",body.model_profile)
+            if search["provider"]=="mock" and model.mode!="mock": raise Conflict("Mock search cannot be sent to a live model")
+            return store.create("Websuche · "+search["query"][:85],search["query"],model,agent_id=body.agent_id,web_context=search)
+        return translate(create)
+
     @app.get("/api/knowledge",dependencies=protected)
     def knowledge_library():
         return {**knowledge.library(store),"embedding":Qdrant().identity}
@@ -200,7 +241,7 @@ def create_app(settings=None):
     @app.post("/api/knowledge/jobs",status_code=201,dependencies=protected)
     def knowledge_job(body:KnowledgeJob):
         def create():
-            model=registry.get(body.model_profile)
+            model=routing.select(store,registry,"rag",body.model_profile)
             sources=index_action(lambda:knowledge.search(store,Qdrant(),body.agent_id,body.document_ids,body.query))
             if not sources: raise Conflict("No matching source; refine query")
             return store.create(body.title,body.query,model,agent_id=body.agent_id,
@@ -274,7 +315,7 @@ def create_app(settings=None):
     @app.post("/api/schedules",status_code=201,dependencies=protected)
     def add_schedule(body:ScheduleBody):
         def add():
-            key=create_schedule(store,registry.get(body.model_profile),**body.model_dump(exclude={"model_profile"}))
+            key=create_schedule(store,routing.select(store,registry,"agent",body.model_profile),**body.model_dump(exclude={"model_profile"}))
             return next(s for s in schedules(store) if s["id"]==key)
         return translate(add)
 
@@ -307,7 +348,7 @@ def create_app(settings=None):
 
     @app.post("/api/jobs",status_code=201,dependencies=protected)
     def create(body:RequestBody):
-        return translate(lambda:store.create(body.title,body.requirement,registry.get(body.model_profile),body.agent_id,
+        return translate(lambda:store.create(body.title,body.requirement,routing.select(store,registry,"agent" if body.agent_id else "factory",body.model_profile),body.agent_id,
             body.source_agent_id,body.skill_ids,[c.model_dump() for c in body.criteria],body.call_budget))
 
     @app.get("/api/jobs/{job_id}",dependencies=protected)
