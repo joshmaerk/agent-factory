@@ -97,7 +97,8 @@ class Store:
                         "criteria":"TEXT NOT NULL DEFAULT '[]'",
                         "evaluation":"TEXT NOT NULL DEFAULT '[]'",
                         "schedule_id":"TEXT REFERENCES schedules(id)",
-                        "model_profile":"TEXT NOT NULL DEFAULT 'default'"},
+                        "model_profile":"TEXT NOT NULL DEFAULT 'default'",
+                        "workflow_context":"TEXT"},
                 "schedules":{"model_profile":"TEXT NOT NULL DEFAULT 'default'"},
                 "agents":{"family_id":"TEXT","parent_id":"TEXT REFERENCES agents(id)"},
                 "runs":{"prompt_tokens":"INTEGER","completion_tokens":"INTEGER"}
@@ -192,6 +193,7 @@ class Store:
                 raise KeyError("Request not found")
             job = dict(row)
             job.pop("fingerprint")
+            job["workflow_context"]=json.loads(job["workflow_context"]) if job["workflow_context"] else None
             job["criteria"]=json.loads(job["criteria"])
             job["evaluation"]=json.loads(job["evaluation"])
             job["skills"]=[dict(r) for r in db.execute("SELECT s.id,s.slug,s.version,s.sha256 FROM custom_skills s JOIN job_skills j ON s.id=j.skill_id WHERE j.job_id=? ORDER BY s.slug,s.version",(job_id,))]
@@ -223,7 +225,7 @@ class Store:
             # One active run, including across worker processes.
             if db.execute("SELECT 1 FROM phases WHERE status='running' LIMIT 1").fetchone():
                 return None
-            row = db.execute("""SELECT p.*,j.requirement,j.title,j.fingerprint,j.skill_version,j.agent_id,j.source_agent_id,j.call_budget,j.criteria,j.mode
+            row = db.execute("""SELECT p.*,j.requirement,j.title,j.fingerprint,j.skill_version,j.agent_id,j.source_agent_id,j.call_budget,j.criteria,j.mode,j.workflow_context
                 FROM phases p JOIN jobs j ON j.id=p.job_id
                 WHERE p.status='queued' AND p.ready<=? AND j.status='queued'
                 ORDER BY j.created,p.seq LIMIT 1""",(now,)).fetchone()
@@ -251,7 +253,8 @@ class Store:
             source=db.execute("SELECT name,instructions,version FROM agents WHERE id=?",(row["source_agent_id"],)).fetchone() if row["source_agent_id"] else None
             assets=[dict(r) for r in db.execute("SELECT s.slug,s.version,s.body,s.sha256 FROM custom_skills s JOIN job_skills j ON s.id=j.skill_id WHERE j.job_id=? ORDER BY s.slug,s.version",(row["job_id"],))]
             return {**dict(row),"lease":lease,"previous":previous,"instructions":agent["instructions"] if agent else None,
-                    "source_agent":dict(source) if source else None,"custom_skills":assets}
+                    "source_agent":dict(source) if source else None,"custom_skills":assets,
+                    "workflow_context":json.loads(row["workflow_context"]) if row["workflow_context"] else None}
 
     def finish(self, run, output=None, error=None, now=None, usage=None):
         from .provider import validate_output

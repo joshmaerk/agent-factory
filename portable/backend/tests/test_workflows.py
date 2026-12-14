@@ -1,0 +1,94 @@
+import tempfile
+import unittest
+from pathlib import Path
+from dataclasses import replace
+from app.settings import Settings
+from app.models import ModelRegistry
+from app.store import Store,Conflict
+from app.worker import tick
+from app import workflows as w
+
+class WorkflowTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.s=Settings(str(Path(self.tmp.name)/"test.db"),"mock","deterministic-demo","","","test-token-not-a-real-secret")
+        self.registry=ModelRegistry(self.s,[replace(self.s,profile_id="other")])
+        self.store=Store(self.s.db);self.store.init();w.init(self.store)
+        self.agents=[]
+        for name in ("Research","Review"):
+            j=self.store.create(name,"Synthetic",self.s)
+            for _ in range(6): self.assertTrue(tick(self.store,self.s))
+            self.approve(j["id"])
+            self.agents.append(next(a for a in self.store.agents() if a["job_id"]==j["id"]))
+        self.stages=[{"agent_id":a["id"],"model_profile":p,"instruction":task,"call_budget":2}
+            for a,p,task in zip(self.agents,("default","other"),("Research","Review findings"))]
+    def tearDown(self):
+        self.tmp.cleanup()
+    def approve(self,jid,decision="approve"):
+        d=self.store.detail(jid)
+        return self.store.review(jid,d["digest"],decision,"Reviewed")
+    def start(self):
+        t=w.create_template(self.store,self.registry,"Briefing",self.stages)
+        return w.start(self.store,self.registry,t["id"],"Synthetic objective","SYNTHETIC")
+    def first(self,r):
+        self.assertEqual(w.advance(self.store,self.registry),1)
+        return w.detail(self.store,r["id"])["steps"][0]["job_id"]
+    def test_sequential_approval_handoff_and_completion(self):
+        r=self.start();j1=self.first(r)
+        self.assertEqual(w.advance(self.store,self.registry),0)
+        self.assertTrue(tick(self.store,self.registry))
+        self.assertEqual(w.advance(self.store,self.registry),0)
+        self.assertIsNone(w.detail(self.store,r["id"])["steps"][1]["job_id"])
+        approved=self.approve(j1)
+        self.assertEqual(w.advance(self.store,self.registry),1)
+        d=w.detail(self.store,r["id"]);j2=d["steps"][1]["job_id"]
+        child=self.store.detail(j2)
+        self.assertEqual(child["model_profile"],"other")
+        self.assertEqual(child["workflow_context"]["content"],approved["phases"][0]["output"]["content"])
+        self.assertEqual(child["workflow_context"]["review_digest"],approved["review_digest"])
+        self.assertTrue(tick(self.store,self.registry));self.approve(j2)
+        self.assertEqual(w.advance(self.store,self.registry),1)
+        self.assertEqual(w.detail(self.store,r["id"])["status"],"completed")
+        self.assertEqual(w.advance(self.store,self.registry),0)
+    def test_restart_no_duplicate(self):
+        r=self.start();jid=self.first(r)
+        other=Store(self.s.db);other.init();w.init(other)
+        self.assertEqual(w.advance(other,self.registry),0)
+        self.assertEqual(w.detail(other,r["id"])["steps"][0]["job_id"],jid)
+    def test_rejection_stops(self):
+        r=self.start();j=self.first(r);tick(self.store,self.registry);self.approve(j,"reject")
+        w.advance(self.store,self.registry)
+        d=w.detail(self.store,r["id"])
+        self.assertEqual(d["status"],"stopped")
+        self.assertIsNone(d["steps"][1]["job_id"])
+    def test_cancel_stops_and_cancels_child(self):
+        r=self.start();j=self.first(r)
+        self.assertEqual(w.cancel(self.store,r["id"])["status"],"cancelled")
+        self.assertEqual(self.store.detail(j)["status"],"cancelled")
+        self.assertEqual(w.advance(self.store,self.registry),0)
+    def test_cannot_cancel_running(self):
+        r=self.start();self.first(r)
+        self.store.claim(self.registry)
+        with self.assertRaises(Conflict): w.cancel(self.store,r["id"])
+    def test_missing_profile_stops_before_handoff(self):
+        r=self.start();j=self.first(r);tick(self.store,self.registry);self.approve(j)
+        w.advance(self.store,ModelRegistry(self.s))
+        d=w.detail(self.store,r["id"])
+        self.assertEqual(d["status"],"stopped")
+        self.assertIsNone(d["steps"][1]["job_id"])
+    def test_revision_and_stale_parent(self):
+        t=w.create_template(self.store,self.registry,"A",self.stages)
+        v=w.create_template(self.store,self.registry,"B",self.stages,t["id"])
+        self.assertEqual((v["family_id"],v["version"],v["parent_id"]),(t["id"],2,t["id"]))
+        with self.assertRaises(Conflict): w.create_template(self.store,self.registry,"C",self.stages,t["id"])
+        self.assertEqual(w.start(self.store,self.registry,t["id"],"Old","SYNTHETIC")["template"]["version"],1)
+    def test_stage_budget_and_mode(self):
+        invalid=[{**self.stages[0],"call_budget":4},self.stages[1]]
+        with self.assertRaises(Conflict): w.create_template(self.store,self.registry,"X",invalid)
+        live=replace(self.s,profile_id="live",mode="openai-compatible",model="test",base_url="https://example.com/v1")
+        with self.assertRaises(Conflict):
+            w.create_template(self.store,ModelRegistry(self.s,[live]),"X",[self.stages[0],{**self.stages[1],"model_profile":"live"}])
+    def test_no_unapproved_output_in_next_job(self):
+        r=self.start();j=self.first(r);tick(self.store,self.registry)
+        self.assertEqual(w.advance(self.store,self.registry),0)
+        self.assertIsNone(w.detail(self.store,r["id"])["steps"][1]["job_id"])

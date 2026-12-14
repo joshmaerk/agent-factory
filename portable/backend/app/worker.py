@@ -6,6 +6,7 @@ from .store import Store, Conflict
 from .provider import generate
 from .fleet import enqueue_due
 from . import tools_gateway as gateway
+from . import workflows
 
 def tick(store, settings):
     enqueue_due(store,settings)
@@ -28,9 +29,11 @@ def main():
     store=Store(settings.default.db)
     store.init()
     gateway.init(store)
+    workflows.init(store)
     tools=gateway.ToolRegistry.load(worker=True)
     while True:
         try:
+            workflows.advance(store,settings)
             handled_tool=gateway.tick(store,tools)
             handled_model=tick(store,settings)
             if not handled_tool and not handled_model:

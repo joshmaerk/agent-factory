@@ -10,6 +10,7 @@ from .store import Store, Conflict
 from .fleet import schedules, create_schedule, set_enabled, metrics
 from .catalog import SKILLS, SKILL_VERSION, MAX_ATTEMPTS
 from . import tools_gateway as gateway
+from . import workflows
 
 AssetId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
 
@@ -63,6 +64,25 @@ class ToolCallBody(BaseModel):
     text: str=Field(min_length=1,max_length=2000)
     data_class: Literal["SYNTHETIC","PUBLIC"]
 
+class WorkflowStage(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    agent_id: AssetId
+    model_profile: str=Field(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    instruction: str=Field(min_length=1,max_length=2000)
+    call_budget: int=Field(default=2,ge=1,le=3,strict=True)
+
+class WorkflowTemplateBody(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    name: str=Field(min_length=1,max_length=100)
+    stages: list[WorkflowStage]=Field(min_length=2,max_length=6)
+    parent_id: AssetId | None=None
+
+class WorkflowStartBody(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    template_id: AssetId
+    objective: str=Field(min_length=1,max_length=4000)
+    data_class: Literal["SYNTHETIC","PUBLIC"]
+
 class ReviewBody(BaseModel):
     model_config=ConfigDict(extra="forbid", str_strip_whitespace=True)
     decision: Literal["approve","reject"]
@@ -80,8 +100,9 @@ def create_app(settings=None):
             raise RuntimeError("Set FACTORY_TOKEN (at least 24 characters)")
         store.init()
         gateway.init(store)
+        workflows.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="0.5.0",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="0.6.0",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -109,6 +130,30 @@ def create_app(settings=None):
     @app.get("/api/config",dependencies=protected)
     def config():
         return {"mode":settings.mode,"model":settings.model,"max_attempts":MAX_ATTEMPTS,"external_tools":False,"skill_version":SKILL_VERSION}
+
+    @app.get("/api/workflow-templates",dependencies=protected)
+    def workflow_templates():
+        return workflows.templates(store)
+
+    @app.post("/api/workflow-templates",status_code=201,dependencies=protected)
+    def create_workflow_template(body:WorkflowTemplateBody):
+        return translate(lambda:workflows.create_template(store,registry,body.name,[s.model_dump() for s in body.stages],body.parent_id))
+
+    @app.get("/api/workflow-runs",dependencies=protected)
+    def workflow_runs():
+        return workflows.runs(store)
+
+    @app.post("/api/workflow-runs",status_code=201,dependencies=protected)
+    def start_workflow(body:WorkflowStartBody):
+        return translate(lambda:workflows.start(store,registry,**body.model_dump()))
+
+    @app.get("/api/workflow-runs/{rid}",dependencies=protected)
+    def workflow_detail(rid:str):
+        return translate(lambda:workflows.detail(store,rid))
+
+    @app.post("/api/workflow-runs/{rid}/cancel",dependencies=protected)
+    def workflow_cancel(rid:str):
+        return translate(lambda:workflows.cancel(store,rid))
 
     @app.get("/api/tools",dependencies=protected)
     def tools():
