@@ -37,7 +37,7 @@ def create(store,agent_id,evidence_id,skill_ids,change_summary,data_class):
         j=db.execute("SELECT * FROM jobs WHERE id=?",(q["job_id"],)).fetchone()
         if not j or j["kind"]!="agent" or j["agent_id"]!=agent_id or j["status"]!="approved":
             raise Conflict("Evidence job must be human-approved")
-        if db.execute("SELECT 1 FROM workflow_steps WHERE job_id=?",(j["id"],)).fetchone() if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workflow_steps'").fetchone() else False:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workflow_steps'").fetchone() and db.execute("SELECT 1 FROM workflow_steps WHERE job_id=?",(j["id"],)).fetchone():
             raise Conflict("Use standalone human-reviewed regression jobs, not workflow steps")
         if j["mode"]!=a["mode"]: raise Conflict("Evidence mode must match agent version")
         if j["knowledge_context"] or j["web_context"] or j["workflow_context"]:

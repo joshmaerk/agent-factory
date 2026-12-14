@@ -52,3 +52,5 @@ RC2 initial workflow CI 49368803797 passed 76 tests, shared-source workflow, bro
 Container audit 49369327857 could not read docker-save archives (permission denied under cap-drop ALL). Grant read permissions on ephemeral synthetic archives only; no Docker socket or added capabilities. Actual container vulnerability results pending.
 
 RC2 final functional CI 49369801844 passed; dependency audit passed after MCP upgrade. Container audit 49369801715 reported 56 high backend findings, 33 frontend findings (5 critical), 167 Qdrant findings (7 critical); counts include duplicates and are not unique CVEs. RC3 adds eight workflow/scheduler unit tests, API/browser tests; current CI pending. Production release remains blocked by container findings.
+
+Added five cost ledger tests for atomic reservation, unknown attempts, rate snapshots and claim blocking. Current CI pending. No real paid model calls made.

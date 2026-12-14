@@ -47,3 +47,5 @@ Shared research on workflow start, local deployment helper, separate dependency 
 
 ### RC3
 Recurring interval workflows with optional shared research and explicit deterministic intermediate gates. Remaining: calendar schedules, monetary budgets, PostgreSQL runtime, per-stage research, parallel DAGs, independent security review and container remediation.
+
+RC3 adds optional conservative daily EUR reservations for chat/evaluator requests and manual per-model cost rates. Provider invoices, search/embedding budgets, and actual-spend caps remain open.

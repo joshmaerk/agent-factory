@@ -112,6 +112,9 @@ class Store:
             db.execute("UPDATE agents SET family_id=id WHERE family_id IS NULL")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS agent_family_version ON agents(family_id,version)")
 
+        from . import costs
+        costs.init(self)
+
     def import_skill(self, markdown):
         slug,description,body=parse_skill(markdown)
         sha=asset_hash(markdown)
@@ -261,6 +264,11 @@ class Store:
                 db.execute("UPDATE jobs SET status='blocked',updated=? WHERE id=?",(now,row["job_id"]))
                 return None
             lease = uuid.uuid4().hex
+            from . import costs
+            if not costs.reserve(db,selected,lease,"agent",now):
+                db.execute("UPDATE phases SET status='blocked',error='Daily cost reservation limit or missing rate' WHERE job_id=? AND seq=?",(row["job_id"],row["seq"]))
+                db.execute("UPDATE jobs SET status='blocked',updated=? WHERE id=?",(now,row["job_id"]))
+                return None
             db.execute("""UPDATE phases SET status='running',attempts=attempts+1,lease=?,expires=?,error=NULL
                 WHERE job_id=? AND seq=?""",(lease,now+LEASE_SECONDS,row["job_id"],row["seq"]))
             db.execute("UPDATE jobs SET status='running',updated=? WHERE id=?",(now,row["job_id"]))
@@ -288,6 +296,8 @@ class Store:
                     raise ValueError("Invalid usage")
                 db.execute("UPDATE runs SET prompt_tokens=?,completion_tokens=? WHERE id=?",
                            (usage["prompt_tokens"],usage["completion_tokens"],row["lease"]))
+                from . import costs
+                costs.usage(db,row["lease"],usage)
             if error is not None:
                 self._fail_attempt(db,row,error[:300],now)
                 return

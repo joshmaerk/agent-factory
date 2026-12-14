@@ -253,3 +253,12 @@ api("workflow-schedules/"+s["id"]+"/enabled","POST",{"enabled":True})
 assert next(x for x in api("workflow-schedules") if x["id"]==s["id"])["enabled"]
 api("workflow-schedules/"+s["id"]+"/enabled","POST",{"enabled":False})
 print("PASS: automatic intermediate handoff, final human approval and schedule API")
+
+assert api("costs")["rows"]==[]
+api("costs","POST",{"enabled":True,"daily_cents":100,"rates":[]})
+try:
+    j=api("jobs","POST",{"title":"CI mock budget exemption","requirement":"Synthetic","agent_id":agent["id"],"data_class":"SYNTHETIC"})
+    assert wait(j)["status"]=="review" and api("costs")["reserved_cents"]==0
+finally:
+    api("costs","POST",{"enabled":False,"daily_cents":0,"rates":[]})
+print("PASS: persisted monetary reservation settings and mock exemption")

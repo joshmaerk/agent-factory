@@ -129,6 +129,9 @@ In Workflows create a recurring plan using an immutable workflow template, objec
 
 Intermediate stages may opt into 1–10 literal contains/not_contains rules in immutable template revisions. All rules must pass and output must have no blockers; otherwise human review remains required. Automatic handoff is labeled AUTO and recorded with the exact output digest. The final stage always requires human review. No automatic release approval, semantic truth test, tool execution, branching or delegation. Engineering release evidence must be standalone human-reviewed regression jobs, not workflow children. Literal checks can be gamed and should not be used as evidence of factual accuracy.
 
+## RC3 cost reservation ledger
+Costs & Budget configures optional daily UTC reservation limit, per-pinned chat model reservation EUR/attempt and operator-supplied input/output EUR per million tokens. Server records each non-mock chat and evaluator reservation before the outbound request in the same transaction. Unknown outcomes retain reservations; budget exhaustion or missing rates block new jobs. Unpriced prior attempts recorded that UTC day also block when the limit is enabled. Mock runs do not reserve funds. Token-based estimates use each attempt's snapshotted manual rates; estimates are missing if usage or price is unknown. Default limit disabled. Ledger begins with RC3, not prior history. No provider invoice reconciliation or guarantee that actual spend cannot exceed the reservation; operator must choose conservative amounts and use provider billing controls. Native search, embeddings, MCP and infrastructure are excluded.
+
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`
 With mock stack running, export the same FACTORY_TOKEN locally and run `python scripts/smoke.py`. CI builds the images, runs unit tests and the mock API smoke test. Do not interpret that as real model evaluation.

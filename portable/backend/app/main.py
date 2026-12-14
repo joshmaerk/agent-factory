@@ -10,7 +10,7 @@ from .store import Store, Conflict
 from .fleet import schedules, create_schedule, set_enabled, metrics
 from .catalog import SKILLS, SKILL_VERSION, MAX_ATTEMPTS
 from . import tools_gateway as gateway
-from . import workflows,knowledge,routing,websearch,quality,engineering,provider_profiles,workflow_scheduler
+from . import workflows,knowledge,routing,websearch,quality,engineering,provider_profiles,workflow_scheduler,costs
 from .vector_index import Qdrant,Embedder
 import base64
 import binascii
@@ -162,6 +162,19 @@ class EngineeringReleaseBody(BaseModel):
 class ProviderSelectionBody(BaseModel):
     model_config=ConfigDict(extra="forbid")
     selections: dict[str,str]
+
+class CostRateBody(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    profile: str=Field(min_length=1,max_length=32)
+    reserve_cents: int=Field(ge=1,le=100000000,strict=True)
+    input_micros: int=Field(ge=0,le=10000000000,strict=True)
+    output_micros: int=Field(ge=0,le=10000000000,strict=True)
+
+class CostPolicyBody(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    enabled: bool=Field(strict=True)
+    daily_cents: int=Field(ge=0,le=100000000,strict=True)
+    rates: list[CostRateBody]=Field(max_length=21)
 
 class ReviewBody(BaseModel):
     model_config=ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -395,6 +408,14 @@ def create_app(settings=None):
     @app.get("/api/models",dependencies=protected)
     def models():
         return registry.metadata()
+
+    @app.get("/api/costs",dependencies=protected)
+    def cost_report():
+        return costs.report(store,registry)
+
+    @app.post("/api/costs",dependencies=protected)
+    def cost_configure(body:CostPolicyBody):
+        return translate(lambda:costs.configure(store,registry,body.enabled,body.daily_cents,[r.model_dump() for r in body.rates]))
 
     @app.get("/api/metrics",dependencies=protected)
     def runtime_metrics():
