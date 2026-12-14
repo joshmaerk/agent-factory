@@ -1,4 +1,4 @@
-# Portable Agent Factory — MVP 1.0 RC5
+# Portable Agent Factory — MVP 1.0 RC6
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
 
@@ -142,6 +142,9 @@ Calendar schedules optionally specify IANA timezone, local HH:MM and weekdays (M
 
 ## V1.0 RC5 stage-specific research
 Optional fixed RAG/web queries per immutable workflow stage override the corresponding shared source type. All retrieval happens at run start, not after predecessor output. Max six retrieval operations total; selected documents must be granted to every workflow agent (outputs can be forwarded). Shared and per-stage evidence are retained, stage-specific citations use distinct numeric IDs, no live mock mixing. Schedules pin required provider selections including stage-only queries; preparation lease 15 minutes. No autonomous or adaptive search, no stage-specific provider overrides or automatic fallback. Long manual preparation may exceed the reverse proxy timeout; inspect existing runs before retrying. Search/embedding costs remain outside chat budget.
+
+## V1.0 RC6 bounded parallel execution
+Set FACTORY_MODEL_CONCURRENCY=1 (default), 2 or 3 in local .env, restart API and worker after draining active jobs. One worker process uses a bounded thread pool. Claims and monetary reservations remain atomic SQLite transactions; one active phase per job, distinct leases. A failed branch cancels queued siblings and discards results from already-running siblings (provider calls cannot be recalled, reservations remain). External scheduler research, MCP and evaluator execute serially when model slots are empty. No worker autoscaling or distributed concurrency guarantees across differently configured workers. Existing retries and lease expiry remain bounded, provider timeout is not a guaranteed wall-clock deadline. Runtime Control shows configured slots and DB leases, not actual provider connection status. DAG previews and live execution graph are rendered in React; edit dependencies via the existing form, no drag-and-drop. No PostgreSQL migration or production clearance.
 
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`

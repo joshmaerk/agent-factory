@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.0-rc.6 — bounded parallel model execution
+- Opt-in 1–3 model slots, atomic claims and cost reservations, discard stopped workflow results, live runtime dashboard and SVG DAG preview.
+
 ## 1.0.0-rc.5 — stage research
 - Fixed per-stage RAG and web queries, distinct citations, bounded start preparation, schedule provider pinning and React controls.
 

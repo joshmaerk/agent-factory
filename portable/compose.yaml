@@ -21,6 +21,7 @@ services:
     build: ./backend
     environment:
       FACTORY_DB: /data/factory.sqlite3
+      FACTORY_MODEL_CONCURRENCY: ${FACTORY_MODEL_CONCURRENCY:-1}
       FACTORY_TOKEN: ${FACTORY_TOKEN:?Set FACTORY_TOKEN in local .env}
       FACTORY_PROVIDER: ${FACTORY_PROVIDER:-mock}
       MODEL_NAME: ${MODEL_NAME:-}
@@ -57,6 +58,7 @@ services:
     command: ["python","-m","app.worker"]
     environment:
       FACTORY_DB: /data/factory.sqlite3
+      FACTORY_MODEL_CONCURRENCY: ${FACTORY_MODEL_CONCURRENCY:-1}
       FACTORY_PROVIDER: ${FACTORY_PROVIDER:-mock}
       MODEL_NAME: ${MODEL_NAME:-}
       MODEL_BASE_URL: ${MODEL_BASE_URL:-}

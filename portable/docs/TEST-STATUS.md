@@ -60,3 +60,5 @@ RC3 workflow increment 49371222614: all 84 tests, API/browser and recovery passe
 RC3 final CI 49372026524 passed. RC4 initial backend CI 49373842006 passed existing tests; security audit 49373842327 failed container scan (dependency scan passed). Added nine DAG/calendar unit tests and API/browser coverage; current CI pending. No production release.
 
 RC4 final functional CI 49392739472 passed; security audit 49392739358 failed. RC5 adds stage-specific research API/browser coverage and two schedule/research tests; pending CI.
+
+RC6 adds four parallel execution tests (including actual overlapping stub calls), two-slot Compose configuration, runtime API/browser view and DAG rendering. Pending final CI. No live paid model calls or production deployment.

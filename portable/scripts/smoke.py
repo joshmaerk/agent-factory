@@ -294,3 +294,8 @@ for i in range(2):
     assert child["knowledge_context"]["sources"][0]["source"]==("S101" if i==0 else "S1")
     api("jobs/"+step["job_id"]+"/review","POST",{"decision":"approve","digest":step["approval_digest"],"note":"CI stage research"})
 print("PASS: stage-specific RAG/web source snapshots and unique citation IDs")
+
+runtime=api("runtime")
+assert runtime["configured_model_slots"]==2 and runtime["database"]=="sqlite"
+assert len(runtime["active"])<=2
+print("PASS: configured two-slot model runtime")

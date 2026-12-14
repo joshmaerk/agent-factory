@@ -51,3 +51,5 @@ Recurring interval workflows with optional shared research and explicit determin
 RC3 adds optional conservative daily EUR reservations for chat/evaluator requests and manual per-model cost rates. Provider invoices, search/embedding budgets, and actual-spend caps remain open.
 
 RC4: static DAG, shared-source fan-out/join and IANA weekday schedules. Remaining true parallel inference, per-stage research, conditional routing, PostgreSQL and container remediation.
+
+RC5: stage-specific fixed research at workflow start; RC6: bounded concurrent model execution and graphical DAG/runtime views. Remaining adaptive per-stage research, conditional routing, drag/drop, supervisor, PostgreSQL, container remediation, real-provider concurrency and host validation.

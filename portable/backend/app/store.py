@@ -232,19 +232,35 @@ class Store:
             (state,now+min(30,2**row["attempts"]) if retry else now,reason,row["job_id"],row["seq"]))
         db.execute("UPDATE jobs SET status=?,updated=? WHERE id=?", (state,now,row["job_id"]))
 
-    def claim(self, settings, now=None):
+    @staticmethod
+    def stopped_workflow(db,job_id):
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workflow_steps'").fetchone():
+            return False
+        return bool(db.execute("""SELECT 1 FROM workflow_steps s JOIN workflow_runs w ON w.id=s.run_id
+            WHERE s.job_id=? AND w.status!='active'""",(job_id,)).fetchone())
+
+    def claim(self, settings, now=None, max_active=1):
+        if type(max_active) is not int or not 1<=max_active<=3:
+            raise ValueError("Model concurrency must be 1–3")
         now = time.time() if now is None else now
         with self.connection(True) as db:
             for row in db.execute("SELECT * FROM phases WHERE status='running' AND expires<=?", (now,)).fetchall():
-                self._fail_attempt(db,row,"Lease expired; model outcome unknown",now)
-            # One active run, including across worker processes.
-            if db.execute("SELECT 1 FROM phases WHERE status='running' LIMIT 1").fetchone():
+                if self.stopped_workflow(db,row["job_id"]):
+                    self.cancel_claim(db,row,now,"Workflow stopped; expired result discarded")
+                else:
+                    self._fail_attempt(db,row,"Lease expired; model outcome unknown",now)
+            # Atomic count and reservation under BEGIN IMMEDIATE; default remains serial.
+            if db.execute("SELECT count(*) FROM phases WHERE status='running'").fetchone()[0]>=max_active:
                 return None
             row = db.execute("""SELECT p.*,j.requirement,j.title,j.fingerprint,j.skill_version,j.agent_id,j.source_agent_id,j.call_budget,j.criteria,j.mode,j.workflow_context,j.knowledge_context,j.web_context
                 FROM phases p JOIN jobs j ON j.id=p.job_id
                 WHERE p.status='queued' AND p.ready<=? AND j.status='queued'
                 ORDER BY j.created,p.seq LIMIT 1""",(now,)).fetchone()
             if not row:
+                return None
+            if self.stopped_workflow(db,row["job_id"]):
+                db.execute("UPDATE phases SET status='cancelled' WHERE job_id=? AND seq=?",(row["job_id"],row["seq"]))
+                db.execute("UPDATE jobs SET status='cancelled',updated=? WHERE id=?",(now,row["job_id"]))
                 return None
             selected=resolve_settings(settings,row["fingerprint"])
             if selected is None or row["skill_version"] != SKILL_VERSION:
@@ -284,6 +300,13 @@ class Store:
                     "workflow_context":json.loads(row["workflow_context"]) if row["workflow_context"] else None,
                     "knowledge_context":knowledge,"web_context":json.loads(row["web_context"]) if row["web_context"] else None}
 
+    @staticmethod
+    def cancel_claim(db,row,now,reason):
+        db.execute("UPDATE runs SET status='failed',finished=?,error=? WHERE id=?",(now,reason,row["lease"]))
+        db.execute("UPDATE phases SET status='cancelled',lease=NULL,expires=NULL,error=? WHERE job_id=? AND seq=?",
+                   (reason,row["job_id"],row["seq"]))
+        db.execute("UPDATE jobs SET status='cancelled',updated=? WHERE id=?",(now,row["job_id"]))
+
     def finish(self, run, output=None, error=None, now=None, usage=None):
         from .provider import validate_output
         now = time.time() if now is None else now
@@ -298,6 +321,9 @@ class Store:
                            (usage["prompt_tokens"],usage["completion_tokens"],row["lease"]))
                 from . import costs
                 costs.usage(db,row["lease"],usage)
+            if self.stopped_workflow(db,row["job_id"]):
+                self.cancel_claim(db,row,now,"Workflow stopped; in-flight result discarded")
+                return
             if error is not None:
                 self._fail_attempt(db,row,error[:300],now)
                 return

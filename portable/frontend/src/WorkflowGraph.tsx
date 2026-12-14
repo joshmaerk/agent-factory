@@ -1,0 +1,15 @@
+import {useId} from "react";
+type Node={label:string;model:string;depends:number[];status?:string};
+const stateColors:Record<string,string>={pending:"#94a3b8",queued:"#64748b",running:"#2563eb",review:"#b45309",approved:"#0f766e",blocked:"#b91c1c",failed:"#b91c1c",cancelled:"#64748b",rejected:"#b91c1c"};
+const stateNames:Record<string,string>={pending:"Ausstehend",queued:"Warteschlange",running:"In Arbeit",review:"Prüfung",approved:"Freigegeben",blocked:"Blockiert",failed:"Fehlgeschlagen",cancelled:"Abgebrochen",rejected:"Abgelehnt"};
+export function WorkflowGraph({nodes,title}:{nodes:Node[];title:string}){
+ const marker=useId().replace(/:/g,"");
+ const depths:number[]=[];
+ for(let i=0;i<nodes.length;i++)depths[i]=nodes[i].depends.length?1+Math.max(...nodes[i].depends.map(d=>depths[d]??0)):0;
+ const levels=1+Math.max(0,...depths);
+ const rows=Array.from({length:levels},(_,d)=>nodes.map((_,i)=>i).filter(i=>depths[i]===d));
+ const width=Math.max(360,...rows.map(r=>r.length*180+24)),height=levels*108+16;
+ const pos=nodes.map((_,i)=>{const row=rows[depths[i]];return {x:(width-row.length*180)/2+row.indexOf(i)*180+8,y:depths[i]*108+8}});
+ const trim=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+"…":s;
+ return <section className="rounded-lg border border-slate-200 bg-white p-3" aria-label={title}><div className="heading mb-2"><h3>{title}</h3><small>{nodes.length} Knoten · {nodes.reduce((n,s)=>n+s.depends.length,0)} Kanten</small></div><div className="overflow-x-auto"><svg role="img" aria-label={nodes.map((n,i)=>(i+1)+": "+n.label+", Vorgänger "+(n.depends.map(d=>d+1).join(", ")||"keine")+(n.status?", "+(stateNames[n.status]??n.status):"")).join("; ")} viewBox={`0 0 ${width} ${height}`} style={{minWidth:Math.min(width,620),width:"100%",maxHeight:660}}><defs><marker id={marker} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/></marker></defs>{nodes.flatMap((n,i)=>n.depends.filter(d=>d>=0&&d<i).map(d=>{const a=pos[d],b=pos[i];return <path key={d+"-"+i} d={`M${a.x+82},${a.y+68} C${a.x+82},${a.y+88} ${b.x+82},${b.y-20} ${b.x+82},${b.y}`} fill="none" stroke="#94a3b8" strokeWidth="1.6" markerEnd={"url(#"+marker+")"}/>}))}{nodes.map((n,i)=>{const p=pos[i],color=stateColors[n.status??""]??"#0f766e";return <g key={i}><title>{n.label} · {n.model}</title><rect x={p.x} y={p.y} width="164" height="68" rx="8" fill="#f8fafc" stroke={color}/><rect x={p.x} y={p.y+8} width="4" height="52" rx="2" fill={color}/><text x={p.x+12} y={p.y+19} fontSize="11" fontWeight="600" fill="#0f172a">{i+1}. {trim(n.label,20)}</text><text x={p.x+12} y={p.y+35} fontSize="10" fill="#475569">{trim(n.model,24)}</text><text x={p.x+12} y={p.y+51} fontSize="10" fill={color}>{n.status?stateNames[n.status]??n.status:i===nodes.length-1?"Endfreigabe":"Agentenschritt"}</text></g>})}</svg></div><small>Abhängigkeiten werden im Workflow Builder bearbeitet; Ausführung erst nach Freigabe aller Vorgänger.</small></section>
+}

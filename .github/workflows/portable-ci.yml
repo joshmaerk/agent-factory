@@ -24,6 +24,7 @@ jobs:
           echo "::add-mask::$token"
           echo "FACTORY_TOKEN=$token" >> "$GITHUB_ENV"
           echo "FACTORY_PROVIDER=mock" >> "$GITHUB_ENV"
+          echo "FACTORY_MODEL_CONCURRENCY=2" >> "$GITHUB_ENV"
           echo "SEARCH_PROVIDER=mock" >> "$GITHUB_ENV"
           echo 'MODEL_PROFILES_JSON=[{"id":"ci-demo","mode":"mock"}]' >> "$GITHUB_ENV"
           echo 'SEARCH_PROFILES_JSON=[{"id":"ci-search","provider":"mock"}]' >> "$GITHUB_ENV"
