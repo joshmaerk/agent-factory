@@ -1,0 +1,16 @@
+# Security findings — RC2 / RC3
+Source: GitHub Actions run 49369801715, container-audit artifact 16798283271 (14 Dec 2026).
+Counts are scanner finding rows, not distinct CVEs or an exploitability assessment.
+| Image | High | Critical | Total |
+|---|---:|---:|---:|
+| Backend | 56 | 0 | 56 |
+| Frontend | 28 | 5 | 33 |
+| Qdrant | 160 | 7 | 167 |
+
+The Python and npm dependency scans passed following the MCP SDK upgrade to 1.30.0. That does not clear these container findings.
+
+Backend: available Debian runtime updates (including SSL and libc packages) will be applied at image build. Frontend: available Alpine runtime package updates are applied, with runtime user set back to 101. Neither change is a confirmed fix until the rebuilt image passes functional and security testing. Some findings have no vendor fix in the scan report. Qdrant's upstream image remains unchanged; do not assume replacing a few OS packages fixes upstream bundled application dependencies. Review upstream supported image updates, compatibility, and residual findings before approving a release.
+
+Release gate: no production release while critical/high scan findings remain unresolved or without a documented, independently reviewed risk acceptance. Do not ignore all unfixed findings. No security bypass, credentials, or live data in scans.
+
+Additional hardening still required: lock dependencies and pin image digests, restrict runtime network egress, isolate document parsing, multiuser authentication, independent threat modeling, and provider/host validation.

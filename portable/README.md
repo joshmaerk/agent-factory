@@ -132,6 +132,9 @@ Intermediate stages may opt into 1–10 literal contains/not_contains rules in i
 ## RC3 cost reservation ledger
 Costs & Budget configures optional daily UTC reservation limit, per-pinned chat model reservation EUR/attempt and operator-supplied input/output EUR per million tokens. Server records each non-mock chat and evaluator reservation before the outbound request in the same transaction. Unknown outcomes retain reservations; budget exhaustion or missing rates block new jobs. Unpriced prior attempts recorded that UTC day also block when the limit is enabled. Mock runs do not reserve funds. Token-based estimates use each attempt's snapshotted manual rates; estimates are missing if usage or price is unknown. Default limit disabled. Ledger begins with RC3, not prior history. No provider invoice reconciliation or guarantee that actual spend cannot exceed the reservation; operator must choose conservative amounts and use provider billing controls. Native search, embeddings, MCP and infrastructure are excluded.
 
+## RC3 security status
+The container scanner found high/critical vulnerabilities even after the Python/npm dependency audit passed. Available Debian and Alpine package updates are applied at image build time; a new image scan is required, and this does not remediate unfixed packages or the vendor Qdrant image. Keep loopback-only exposure, do not deploy production or confidential data, and do not override the security workflow to obtain a green result. See docs/SECURITY-FINDINGS.md. Image reproducibility still requires immutable base digests and dependency lockfiles.
+
 ## Test
 `docker compose run --rm --no-deps api python -m unittest discover -s tests -v`
 With mock stack running, export the same FACTORY_TOKEN locally and run `python scripts/smoke.py`. CI builds the images, runs unit tests and the mock API smoke test. Do not interpret that as real model evaluation.

@@ -54,3 +54,5 @@ Container audit 49369327857 could not read docker-save archives (permission deni
 RC2 final functional CI 49369801844 passed; dependency audit passed after MCP upgrade. Container audit 49369801715 reported 56 high backend findings, 33 frontend findings (5 critical), 167 Qdrant findings (7 critical); counts include duplicates and are not unique CVEs. RC3 adds eight workflow/scheduler unit tests, API/browser tests; current CI pending. Production release remains blocked by container findings.
 
 Added five cost ledger tests for atomic reservation, unknown attempts, rate snapshots and claim blocking. Current CI pending. No real paid model calls made.
+
+RC3 workflow increment 49371222614: all 84 tests, API/browser and recovery passed. Added available Debian and Alpine image package updates; latest full CI and container re-scan required. Qdrant vendor findings remain open.
