@@ -40,3 +40,5 @@ V0.9 final run 49362625401 passed all 67 tests and browser export. V1.0 RC1 adds
 RC1 adds three backup tests and an actual Compose cold backup/restore smoke into a separate ephemeral project; restored SQLite release records and Qdrant retrieval checked. New CI required. Archive encryption and live host migration not validated.
 
 RC1 run 49366653785: build, provider unit/API and Office smoke passed; browser selector timed out finding the exact implicit label. Added explicit accessible names and role selectors; recovery smoke now also runs if Office integration passed but browser fails. Rerun required.
+
+RC1 backup run 49366990447: 75/76 tests passed; backup roundtrip rejected original TarInfo mode including file-type bits. Normalize to ordinary rwx bits before writing manifest, intentionally stripping special bits. Rerun required.

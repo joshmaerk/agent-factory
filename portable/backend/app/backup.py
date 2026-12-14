@@ -63,6 +63,9 @@ def create(path,roots=ROOTS):
             for name,src in members(roots):
                 safe_name(name)
                 info=archive.gettarinfo(str(src),arcname=name)
+                # TarInfo from gettarinfo can include file-type and special mode bits.
+                # Preserve ordinary rwx permissions only; never restore setuid/setgid.
+                info.mode=stat.S_IMODE(info.mode)&0o777
                 total+=info.size
                 require(len(records)<MAX_ENTRIES and total<=MAX_BYTES,"Backup size limit")
                 require(info.isdir() or info.isreg(),"Links and special files unsupported")
