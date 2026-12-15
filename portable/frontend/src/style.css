@@ -13,7 +13,9 @@
   h2 { @apply text-lg font-semibold text-slate-900; }
   h3 { @apply text-sm font-semibold text-slate-800; }
   small { @apply text-xs text-slate-500; }
-  label { @apply block text-sm font-medium text-slate-700; }
+  label { @apply block min-w-0 text-sm font-medium text-slate-700; }
+  fieldset { min-inline-size: 0; }
+  select { min-width: 0; max-width: 100%; }
   input:not([type=checkbox]), textarea, select { @apply mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100; }
   textarea { @apply resize-y; }
   form { @apply flex flex-col gap-3.5; }
@@ -22,7 +24,7 @@
   summary { @apply cursor-pointer text-sm font-medium; }
 }
 @layer components {
-  .panel { @apply rounded-xl border border-slate-200 bg-white p-5 shadow-sm; }
+  .panel { @apply min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm; }
   .primary { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-teal-500; }
   .secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100; }
   .status { @apply inline-flex shrink-0 rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600; }
@@ -39,7 +41,10 @@
   .notice { @apply rounded-lg border border-teal-100 bg-teal-50/70 px-4 py-3 text-sm text-teal-900; }
   .error { @apply rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800; }
   .check { @apply flex items-center gap-2 py-1 text-sm; }
-  .check input { @apply accent-teal-700; }
+  .check input { @apply shrink-0 accent-teal-700; }
+  .panel, .phase, .job, .notice { overflow-wrap: anywhere; }
+  .panel > *, .phase > * { min-width: 0; }
+  .job > span:first-child { min-width: 0; text-align: left; }
   .skillgrid { @apply grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3; }
   .layout { @apply grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.4fr)]; }
   .eyebrow { @apply text-[10px] font-bold uppercase tracking-[0.17em] text-slate-500; }

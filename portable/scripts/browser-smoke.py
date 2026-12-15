@@ -181,7 +181,7 @@ with sync_playwright() as pw:
         nav=page.get_by_role("navigation",name="Ansicht")
         nav.get_by_role("button",name=name,exact=False).click()
         assert nav.get_by_role("button",name=name,exact=False).get_attribute("aria-current")=="page"
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+1"),name
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+1"), (name, page.evaluate("""() => [...document.querySelectorAll("main *")].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".overflow-x-auto")).slice(0,12).map(e => ({tag:e.tagName,cls:typeof e.className==="string"?e.className:"svg",right:e.getBoundingClientRect().right}))"""))
     page.screenshot(path=str(out/"05-mobile.png"),full_page=True)
     assert not errors,errors
     browser.close()
