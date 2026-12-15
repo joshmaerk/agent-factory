@@ -47,7 +47,7 @@ def migrate(source,target):
             for table in tables:
                 n=db.execute("SELECT count(*) FROM "+identifier(table)).fetchone()[0]
                 if n and table!="cost_policy": raise Conflict("Destination must be empty")
-                if table=="cost_policy" and db.execute("SELECT enabled,daily_cents FROM cost_policy WHERE id=1").fetchone().values!=(0,0): raise Conflict("Destination policy is not default")
+                if table=="cost_policy" and tuple(db.execute("SELECT enabled,daily_cents FROM cost_policy WHERE id=1").fetchone())!=(0,0): raise Conflict("Destination policy is not default")
             db.execute("SET CONSTRAINTS ALL DEFERRED")
             db.execute("DELETE FROM cost_policy")
             report=[]

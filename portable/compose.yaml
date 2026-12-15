@@ -12,13 +12,18 @@ services:
       - factory-vectors:/vectors
       - ${FACTORY_BACKUP_DIR:-./backups}:/backup
   qdrant:
-    image: qdrant/qdrant:v1.19.2
+    image: qdrant/qdrant:v1.20.3
+    networks: [storage]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
     volumes:
       - factory-vectors:/qdrant/storage
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
   api:
     build: ./backend
+    networks: [default, storage]
+    cap_drop: [ALL]
     environment:
       FACTORY_DB: /data/factory.sqlite3
       FACTORY_MODEL_CONCURRENCY: ${FACTORY_MODEL_CONCURRENCY:-1}
@@ -55,6 +60,8 @@ services:
     security_opt: ["no-new-privileges:true"]
   worker:
     build: ./backend
+    networks: [default, storage]
+    cap_drop: [ALL]
     command: ["python","-m","app.worker"]
     environment:
       FACTORY_DB: /data/factory.sqlite3
@@ -104,3 +111,7 @@ services:
 volumes:
   factory-data:
   factory-vectors:
+
+networks:
+  storage:
+    internal: true

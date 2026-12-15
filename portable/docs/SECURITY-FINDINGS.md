@@ -14,3 +14,12 @@ Backend: available Debian runtime updates (including SSL and libc packages) will
 Release gate: no production release while critical/high scan findings remain unresolved or without a documented, independently reviewed risk acceptance. Do not ignore all unfixed findings. No security bypass, credentials, or live data in scans.
 
 Additional hardening still required: lock dependencies and pin image digests, restrict runtime network egress, isolate document parsing, multiuser authentication, independent threat modeling, and provider/host validation.
+
+## RC7 intermediate scan 49467414243 (15 Dec 2026)
+| Image | High | Critical | Fix available |
+|---|---:|---:|---:|
+| Backend | 47 | 0 | 0 |
+| Frontend | 0 | 0 | 0 |
+| Qdrant 1.19.2 | 97 | 3 | 54 |
+| PostgreSQL 18.7 | 28 | 1 | 29 |
+Nginx remediation confirmed at this commit. Latest patch Qdrant 1.20.3, Alpine backend and nonroot PostgreSQL image without unused gosu added; full rescan required. Preserve strict severity gate. No production clearance.

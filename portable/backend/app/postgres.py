@@ -10,7 +10,7 @@ from psycopg.pq import TransactionStatus
 
 LOCK=1783642501
 class Row:
-    def __init__(self,names,values): self.names=names;self.values=values
+    def __init__(self,names,values): self.names=names;self.values=tuple(values)
     def keys(self): return self.names
     def __getitem__(self,key):
         return self.values[key] if isinstance(key,(int,slice)) else self.values[self.names.index(key)]
