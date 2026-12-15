@@ -181,6 +181,18 @@ with sync_playwright() as pw:
         nav=page.get_by_role("navigation",name="Ansicht")
         nav.get_by_role("button",name=name,exact=False).click()
         assert nav.get_by_role("button",name=name,exact=False).get_attribute("aria-current")=="page"
+        if name=="Workflows":
+            # The async workflow list must be populated before the width gate.
+            page.get_by_role("button",name="CI DAG workflow",exact=False).click()
+            page.get_by_role("heading",name="Live-Ausführungsgraph",exact=True).wait_for()
+            page.get_by_text("Vorgänger: 1, 2",exact=True).wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+1"),"mobile populated DAG"
+            page.screenshot(path=str(out/"26-mobile-dag.png"),full_page=True)
+            page.get_by_role("button",name="CI Supervisor Delegation",exact=False).click()
+            page.get_by_role("heading",name="Live-Ausführungsgraph",exact=True).wait_for()
+            page.get_by_role("region",name="Supervisor-Aufrufpfade").get_by_text("Aufgerufen",exact=False).first.wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+1"),"mobile populated delegation"
+            page.screenshot(path=str(out/"27-mobile-delegation.png"),full_page=True)
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+1"), (name, page.evaluate("""() => [...document.querySelectorAll("main *")].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".overflow-x-auto")).slice(0,12).map(e => ({tag:e.tagName,cls:typeof e.className==="string"?e.className:"svg",right:e.getBoundingClientRect().right}))"""))
     page.screenshot(path=str(out/"05-mobile.png"),full_page=True)
     assert not errors,errors

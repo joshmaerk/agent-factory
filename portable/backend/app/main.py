@@ -204,8 +204,8 @@ def create_app(settings=None):
     store=Store(settings.db)
     @asynccontextmanager
     async def lifespan(app):
-        if len(settings.token)<24:
-            raise RuntimeError("Set FACTORY_TOKEN (at least 24 characters)")
+        if len(settings.token)<24 or settings.token.strip().casefold().startswith("@microsoft.keyvault("):
+            raise RuntimeError("Set a resolved FACTORY_TOKEN (at least 24 characters)")
         store.init()
         gateway.init(store)
         workflows.init(store)

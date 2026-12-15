@@ -24,3 +24,6 @@ Baseline d56e75d43530e15cea556834d721931c16188fcb. Functional CI 49470119287: co
 
 ## Work allocation
 Frontend Engineer: task-led navigation, forms and graph; QA Engineer: browser interaction and regression matrix; Backend Engineer: scope and authorization design; Platform Engineer: isolated deployment and credentials; Security Reviewer: independent threat model, authorization and cross-workspace tests; Engineering Lead: release evidence and gate. These are work packages, not evidence that separate AI agents executed.
+
+## Review remediation candidate
+Integrated baseline fixes for unresolved Key Vault tokens and native local SearXNG validation. Added a portable composite activity index (additive SQLite/PostgreSQL schema), full-history/migration/query-plan tests and API smoke on both engines. Mobile browser gate now waits for populated DAG and selected supervisor graph before asserting width. This is a candidate, not passed CI or independent re-review evidence; issues #3–#6 remain open.

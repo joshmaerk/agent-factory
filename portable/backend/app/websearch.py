@@ -15,6 +15,12 @@ def configuration(config=None):
     mode=config["provider"]
     if mode not in {"disabled","mock","brave","searxng","openai-web"}: raise ValueError("Invalid search provider")
     return {"provider":mode,"enabled":mode!="disabled","model":config.get("model","") if mode=="openai-web" else None}
+def validate_searxng_endpoint(base: str, key: str = "") -> None:
+    """Match the operator registry policy at execution time; HTTP is keyless local only."""
+    p=urlsplit(base)
+    if not p.hostname or p.username or p.password or p.query or p.fragment or (p.scheme!="https" and not (p.scheme=="http" and p.hostname in {"host.docker.internal","127.0.0.1","localhost"} and not key)):
+        raise ValueError("Trusted HTTPS or keyless local endpoint required")
+
 def init(store):
     with store.connection() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS web_searches(id TEXT PRIMARY KEY,query TEXT NOT NULL,
@@ -69,8 +75,8 @@ def search(store,query,data_class="SYNTHETIC",profile=None):
         if not rows: raise ValueError("Search model returned no URL citations")
     else:
         base=raw.get("base_url","").rstrip("/")
-        p=urlsplit(base)
-        if not p.hostname or p.username or p.password or p.query or p.fragment or (p.scheme!="https" and not (p.scheme=="http" and p.hostname=="host.docker.internal")): raise Conflict("Configure trusted SearXNG URL")
+        try: validate_searxng_endpoint(base,raw.get("key",""))
+        except ValueError: raise Conflict("Configure trusted SearXNG URL") from None
         rows=request(base+"/search?"+urlencode({"q":query,"format":"json"})).get("results",[])
     results=[]
     for r in rows[:10]:

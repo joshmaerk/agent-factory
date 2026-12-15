@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS schedules (
  last_job_id TEXT REFERENCES jobs(id),last_error TEXT
 );
 CREATE INDEX IF NOT EXISTS phase_queue ON phases(status, ready);
+CREATE INDEX IF NOT EXISTS jobs_agent_activity ON jobs(agent_id,status,updated,id);
 """
 
 def canonical(obj):
