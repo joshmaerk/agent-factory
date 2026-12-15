@@ -37,7 +37,7 @@ class Settings:
                 raise ValueError("Set a trusted MODEL_BASE_URL and MODEL_NAME")
             if key and p.scheme != "https":
                 raise ValueError("API keys require HTTPS; use an empty key for local Ollama")
-        return cls(os.getenv("FACTORY_DB", "/data/factory.sqlite3"), mode, model, url, key, os.getenv("FACTORY_TOKEN", ""))
+        return cls(os.getenv("FACTORY_POSTGRES_DSN") or os.getenv("FACTORY_DB", "/data/factory.sqlite3"), mode, model, url, key, os.getenv("FACTORY_TOKEN", ""))
 
 def model_concurrency():
     raw=os.getenv("FACTORY_MODEL_CONCURRENCY","1")

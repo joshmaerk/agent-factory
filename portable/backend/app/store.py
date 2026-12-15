@@ -65,9 +65,14 @@ class Conflict(ValueError):
 class Store:
     def __init__(self, path):
         self.path = str(path)
+        self.engine="postgresql" if self.path.startswith(("postgresql://","postgres://")) else "sqlite"
 
     @contextmanager
     def connection(self, write=False):
+        if self.engine=="postgresql":
+            from .postgres import connection
+            with connection(self.path,write) as db: yield db
+            return
         db = sqlite3.connect(self.path, timeout=15, isolation_level=None)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
@@ -87,10 +92,13 @@ class Store:
 
     def init(self):
         with self.connection() as db:
-            db.execute("PRAGMA journal_mode=WAL")
+            if self.engine=="sqlite": db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
         # Additive migration; existing v0.1 jobs and approved agent IDs are preserved.
         with self.connection(True) as db:
+            if self.engine=="postgresql":
+                from .postgres import ensure_job_fk
+                ensure_job_fk(db)
             migrations={
                 "jobs":{"source_agent_id":"TEXT REFERENCES agents(id)",
                         "call_budget":"INTEGER NOT NULL DEFAULT 18",

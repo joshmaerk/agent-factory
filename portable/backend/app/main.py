@@ -213,7 +213,7 @@ def create_app(settings=None):
         provider_profiles.init(store)
         workflow_scheduler.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.6",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.7",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -245,7 +245,7 @@ def create_app(settings=None):
             db.execute("BEGIN")
             counts={r["status"]:r["n"] for r in db.execute("SELECT status,count(*) AS n FROM phases GROUP BY status")}
             active=[dict(r) for r in db.execute("SELECT j.id,j.title,j.model_profile,j.model,p.code,p.expires FROM jobs j JOIN phases p ON p.job_id=j.id WHERE p.status='running' ORDER BY j.created")]
-        return {"configured_model_slots":model_concurrency(),"active":active,"queued":counts.get("queued",0),"database":"sqlite","worker_scope":"single-process-bounded-threads"}
+        return {"configured_model_slots":model_concurrency(),"active":active,"queued":counts.get("queued",0),"database":store.engine,"worker_scope":"single-process-bounded-threads"}
 
     @app.get("/api/config",dependencies=protected)
     def config():

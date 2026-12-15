@@ -1,0 +1,31 @@
+# Explicit opt-in; use a dedicated database and preserve existing SQLite volumes.
+services:
+  postgres:
+    image: postgres:18.7-alpine3.24
+    environment:
+      POSTGRES_DB: factory
+      POSTGRES_USER: factory
+      POSTGRES_PASSWORD: ${FACTORY_POSTGRES_PASSWORD:?Set a local PostgreSQL password}
+    volumes:
+      - factory-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U factory -d factory"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+  api:
+    environment:
+      FACTORY_POSTGRES_DSN: ${FACTORY_POSTGRES_DSN:?Set a local PostgreSQL DSN}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  worker:
+    environment:
+      FACTORY_POSTGRES_DSN: ${FACTORY_POSTGRES_DSN:?Set a local PostgreSQL DSN}
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  factory-postgres:

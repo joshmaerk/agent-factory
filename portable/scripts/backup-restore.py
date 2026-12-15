@@ -11,6 +11,8 @@ def main():
     p.add_argument("archive",type=Path)
     p.add_argument("--project",default="portable-agent-factory")
     args=p.parse_args()
+    if os.getenv("FACTORY_POSTGRES_DSN") or (Path(__file__).resolve().parents[1]/".env").is_file() and any(line.startswith("FACTORY_POSTGRES_DSN=") and line.split("=",1)[1].strip().strip("\"\'") for line in (Path(__file__).resolve().parents[1]/".env").read_text().splitlines()):
+        p.error("SQLite backup helper is not valid for PostgreSQL; use pg_dump plus a cold Qdrant backup")
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*",args.project): p.error("Invalid Compose project")
     if args.action=="restore" and args.project=="portable-agent-factory": p.error("Restore to a separate, empty Compose project")
     path=args.archive.expanduser().absolute()
