@@ -64,3 +64,5 @@ RC4 final functional CI 49392739472 passed; security audit 49392739358 failed. R
 RC6 adds four parallel execution tests (including actual overlapping stub calls), two-slot Compose configuration, runtime API/browser view and DAG rendering. Pending final CI. No live paid model calls or production deployment.
 
 RC6 final functional CI 49398116923 passed. RC6 audit 49398116906: backend 47 high, frontend 2 high/4 critical, Qdrant 160 high/7 critical (finding rows). RC7 adds PostgreSQL experimental runtime/CI, bounded supervisor and image updates. Final tests and scans pending.
+
+Initial RC7 49467075432 failed at frontend image build: vendor GeoIP module pins older nginx. Replace with standard Alpine nginx package, unprivileged user and read-only web container, no vendor modules. Add separate actual PostgreSQL migration smoke and non-superuser role verification. New CI required.

@@ -7,7 +7,6 @@ from contextlib import contextmanager
 import re
 import psycopg
 from psycopg.pq import TransactionStatus
-from psycopg.rows import tuple_row
 
 LOCK=1783642501
 class Row:
@@ -16,6 +15,7 @@ class Row:
     def __getitem__(self,key):
         return self.values[key] if isinstance(key,(int,slice)) else self.values[self.names.index(key)]
     def __iter__(self): return iter(self.values)
+    def __len__(self): return len(self.values)
 
 def rows(cursor):
     names=tuple(c.name for c in cursor.description) if cursor.description else ()

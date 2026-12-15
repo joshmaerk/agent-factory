@@ -38,7 +38,7 @@ def migrate(source,target):
             raise Conflict("Drain active jobs/workflows before migration")
         for table in ("schedules","workflow_schedules"):
             if src.execute("SELECT 1 FROM "+identifier(table)+" WHERE enabled=1 LIMIT 1").fetchone(): raise Conflict("Pause all schedules first")
-        if src.execute("SELECT 1 FROM workflow_schedules WHERE lease IS NOT NULL LIMIT 1").fetchone() or src.execute("SELECT 1 FROM quality_runs WHERE status IN ('queued','running') LIMIT 1").fetchone() or src.execute("SELECT 1 FROM tool_calls WHERE status IN ('queued','running','approved') LIMIT 1").fetchone():
+        if src.execute("SELECT 1 FROM workflow_schedules WHERE lease IS NOT NULL LIMIT 1").fetchone() or src.execute("SELECT 1 FROM quality_runs WHERE status IN ('queued','running') LIMIT 1").fetchone() or src.execute("SELECT 1 FROM tool_calls WHERE status IN ('review','queued','running','approved') LIMIT 1").fetchone():
             raise Conflict("Drain research, tools and quality calls before migration")
         initialize(target)
         with target.connection(True) as db:

@@ -3,13 +3,15 @@ services:
   postgres:
     image: postgres:18.7-alpine3.24
     environment:
-      POSTGRES_DB: factory
-      POSTGRES_USER: factory
-      POSTGRES_PASSWORD: ${FACTORY_POSTGRES_PASSWORD:?Set a local PostgreSQL password}
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${FACTORY_POSTGRES_ADMIN_PASSWORD:?Set a separate local administrator password}
+      FACTORY_POSTGRES_PASSWORD: ${FACTORY_POSTGRES_PASSWORD:?Set a local PostgreSQL password}
     volumes:
       - factory-postgres:/var/lib/postgresql
+      - ./postgres/init-factory.sh:/docker-entrypoint-initdb.d/10-factory.sh:ro
     healthcheck:
-      test: ["CMD-SHELL","pg_isready -U factory -d factory"]
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U factory -d factory"]
       interval: 3s
       timeout: 3s
       retries: 30

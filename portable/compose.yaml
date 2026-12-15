@@ -90,6 +90,10 @@ services:
     security_opt: ["no-new-privileges:true"]
   web:
     build: ./frontend
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    cap_drop: [ALL]
     ports:
       - "127.0.0.1:${FACTORY_PORT:-8080}:8080"
     depends_on:

@@ -75,6 +75,9 @@ jobs:
         run: |
           token=$(openssl rand -hex 32)
           password=$(openssl rand -hex 24)
+          admin=$(openssl rand -hex 32)
+          echo "::add-mask::$admin"
+          echo "FACTORY_POSTGRES_ADMIN_PASSWORD=$admin" >> "$GITHUB_ENV"
           echo "::add-mask::$token"
           echo "::add-mask::$password"
           echo "FACTORY_TOKEN=$token" >> "$GITHUB_ENV"
@@ -88,6 +91,10 @@ jobs:
           echo 'SEARCH_PROFILES_JSON=[{"id":"ci-search","provider":"mock"}]' >> "$GITHUB_ENV"
       - name: Start PostgreSQL stack
         run: docker compose -f compose.yaml -f compose.postgres.yaml up -d --build
+      - name: Test migration into separate empty PostgreSQL database
+        run: |
+          docker compose -f compose.yaml -f compose.postgres.yaml exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE factory_migration OWNER factory"
+          docker compose -f compose.yaml -f compose.postgres.yaml run --rm --no-deps -T api python - < scripts/postgres-migration-smoke.py
       - name: Full API regression with PostgreSQL
         run: python3 scripts/smoke.py
       - name: Office RAG with PostgreSQL
