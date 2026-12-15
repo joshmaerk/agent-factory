@@ -99,6 +99,9 @@ jobs:
         run: python3 scripts/smoke.py
       - name: Office RAG with PostgreSQL
         run: docker compose -f compose.yaml -f compose.postgres.yaml exec -T api python - < scripts/knowledge-office-smoke.py
+      - name: PostgreSQL diagnostic logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.postgres.yaml logs --tail=80 api postgres worker
       - name: Stop ephemeral PostgreSQL stack
         if: always()
         run: docker compose -f compose.yaml -f compose.postgres.yaml down -v
