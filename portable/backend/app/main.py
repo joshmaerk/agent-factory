@@ -242,6 +242,14 @@ def create_app(settings=None):
             db.execute("SELECT 1 FROM jobs LIMIT 1").fetchone()
         return {"status":"ok"}
 
+    @app.get("/api/deployment",dependencies=protected)
+    def deployment():
+        from .sql_index import backend
+        from .azure_archive import enabled
+        return {"mode":os.getenv("FACTORY_DEPLOYMENT","docker"),"database":store.engine,
+                "vector_backend":backend(),"static_frontend":bool(os.getenv("FACTORY_UI_DIR")),
+                "blob_archive":enabled(),"table_catalog":enabled(),"production_approved":False}
+
     @app.get("/api/runtime",dependencies=protected)
     def runtime():
         from .settings import model_concurrency

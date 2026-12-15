@@ -101,6 +101,7 @@ resource app 'Microsoft.Web/sites@2023-12-01' = {
       linuxFxVersion: 'PYTHON|3.12'
       appCommandLine: 'bash startup.sh'
       alwaysOn: true
+      vnetRouteAllEnabled: true
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       http20Enabled: true

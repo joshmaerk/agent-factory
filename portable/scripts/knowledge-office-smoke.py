@@ -9,7 +9,7 @@ from openpyxl import Workbook
 from pptx import Presentation
 from pptx.util import Inches
 
-base="http://127.0.0.1:8000/api/"
+base=os.getenv("OFFICE_SMOKE_URL","http://127.0.0.1:8000")+"/api/"
 token=os.environ["FACTORY_TOKEN"]
 def api(path,method="GET",body=None):
     req=urllib.request.Request(base+path,method=method,headers={"Authorization":"Bearer "+token,
@@ -45,4 +45,4 @@ for doc,query,locator,text in ((xlsx,"Vertriebsbudget", "Blatt Jahresplanung","B
     else: raise RuntimeError("Office RAG timeout")
     assert d["knowledge_context"]["sources"][0]["document_id"]==doc["id"]
     assert "[S1]" in d["phases"][0]["output"]["content"]
-print("PASS: XLSX and PPTX upload, Qdrant indexing, exact source locators, and mock RAG")
+print("PASS: XLSX and PPTX upload, vector indexing, exact source locators, and mock RAG")
