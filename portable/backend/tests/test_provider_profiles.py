@@ -49,6 +49,24 @@ class ProviderProfilesTest(unittest.TestCase):
         with self.assertRaises(ValueError): self.registry({**self.env,"SEARCH_PROFILE_KEYS_JSON":"{}"})
         bad={**self.env,"EMBEDDING_PROFILES_JSON":'[{"id":"bad","mode":"openai-compatible","model":"fixture","base_url":"http://example.com/v1"}]'}
         with self.assertRaises(ValueError): self.registry(bad)
+    def test_native_searxng_policy_at_registry_and_runtime(self):
+        for host in ("127.0.0.1","localhost","host.docker.internal"):
+            with self.subTest(host=host):
+                profile={"provider":"searxng","base_url":f"http://{host}:8888","key":""}
+                pp.validate("search",profile)
+                with patch("app.websearch.request",return_value={"results":[]}) as request:
+                    self.assertEqual(websearch.search(self.store,"synthetic",profile=profile)["results"],[])
+                    request.assert_called_once_with(f"http://{host}:8888/search?q=synthetic&format=json")
+        for base,key in (("http://192.168.1.1:8888",""),("http://localhost.evil.test",""),("http://localhost:8888","synthetic-key"),("https://user:pw@example.test",""),("http://localhost:8888?x=1",""),("http://localhost:8888#fragment","")):
+            with self.subTest(base=base):
+                profile={"provider":"searxng","base_url":base,"key":key}
+                with self.assertRaises(ValueError): pp.validate("search",profile)
+                with patch("app.websearch.request") as request:
+                    with self.assertRaises(Conflict): websearch.search(self.store,"synthetic",profile=profile)
+                    request.assert_not_called()
+    def test_searxng_redirect_not_followed(self):
+        from app.provider import NoRedirect
+        self.assertIsNone(NoRedirect().redirect_request(None,None,302,"",{},"http://192.168.1.1/"))
     def test_offline_switch_disables_search(self):
         p=self.registry();p.configure(self.store,{"embedding":"offline","search":"offline"})
         with self.assertRaises(Conflict): websearch.search(self.store,"test",profile=p.resolve(self.store,"search"))

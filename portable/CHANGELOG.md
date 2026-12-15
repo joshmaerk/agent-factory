@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.0.0-rc.8 — multi-platform deployment
+- Review fixes: reject unresolved Key Vault authentication references at startup; align native SearXNG loopback validation at registry and execution.
 - Native Windows/macOS start scripts, shared process supervisor, SQL vector backend, same-origin React static hosting.
 - Azure code-only package, App Service/Storage Bicep and Blob/Table document archive using managed identity. Existing Docker and PostgreSQL overlay retained.
 

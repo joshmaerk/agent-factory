@@ -29,7 +29,9 @@ def validate(kind,p,strict=True):
     needs_model=mode in {"ollama","openai-compatible","openai-web"}
     needs_base=mode in {"openai-compatible","searxng"}
     if needs_model and not model.strip(): raise ValueError("Provider model required")
-    if needs_base:
+    if mode=="searxng":
+        websearch.validate_searxng_endpoint(base,key)
+    elif needs_base:
         u=urlsplit(base)
         if not u.hostname or u.username or u.password or u.query or u.fragment or (u.scheme!="https" and not (u.scheme=="http" and u.hostname in {"host.docker.internal","127.0.0.1","localhost"} and not key)):
             raise ValueError("Trusted HTTPS or keyless local endpoint required")
