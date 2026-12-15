@@ -21,6 +21,11 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/audit"
           "$RUNNER_TEMP/audit/bin/pip" install pip-audit==2.10.0
           "$RUNNER_TEMP/audit/bin/pip-audit" -r portable/backend/requirements.txt --format json --output security-reports/python.json
+      - name: Audit Azure deployment dependencies
+        if: always()
+        run: |
+          mkdir -p security-reports
+          "$RUNNER_TEMP/audit/bin/pip-audit" -r portable/backend/requirements-azure.txt --format json --output security-reports/azure-python.json
       - name: Audit resolved JavaScript dependencies
         if: always()
         working-directory: portable/frontend

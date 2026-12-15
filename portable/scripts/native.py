@@ -39,7 +39,7 @@ def install(root):
     envdir=root/".native-venv"
     if not envdir.exists():venv.EnvBuilder(with_pip=True).create(envdir)
     python=envdir/("Scripts/python.exe" if os.name=="nt" else "bin/python")
-    subprocess.run([str(python),"-m","pip","install","-r",str(root/"backend/requirements.txt")],check=True)
+    subprocess.run([str(python),"-m","pip","install","-r",str(root/"backend/requirements.txt"),"tzdata==2026.6"],check=True)
     subprocess.run([npm,"install","--no-audit","--no-fund"],cwd=root/"frontend",check=True)
     subprocess.run([npm,"run","build"],cwd=root/"frontend",check=True)
 
