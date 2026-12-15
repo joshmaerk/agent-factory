@@ -13,3 +13,8 @@ screenshots/
 backups/
 *.tar.gz
 *.tar.gz.partial
+
+.native.env
+.native-data/
+.native-venv/
+azure/*.zip
