@@ -296,6 +296,22 @@ for i in range(2):
 print("PASS: stage-specific RAG/web source snapshots and unique citation IDs")
 
 runtime=api("runtime")
-assert runtime["configured_model_slots"]==2 and runtime["database"]=="sqlite"
+assert runtime["configured_model_slots"]==2 and runtime["database"]==os.getenv("EXPECTED_DATABASE","sqlite")
 assert len(runtime["active"])<=2
 print("PASS: configured two-slot model runtime")
+
+delegates=api("agents")
+supervisor=next(a for a in delegates if a["mode"]=="mock")
+specialists=[a for a in delegates if a["id"]!=supervisor["id"] and a["mode"]=="mock"][:2]
+assert len(specialists)==2
+tpl=api("workflow-templates","POST",{"name":"CI Supervisor Delegation","stages":[
+    {**auto,"agent_id":supervisor["id"],"instruction":"Choose appropriate specialist"},
+    {**auto,"agent_id":specialists[1]["id"],"delegate_agents":[a["id"] for a in specialists],"instruction":"Execute selected task"}]})
+run=api("workflow-runs","POST",{"template_id":tpl["id"],"objective":"Synthetic delegation","data_class":"SYNTHETIC"})
+wd,step=wait_step(run["id"],1)
+assert wd["steps"][0]["review_note"].startswith("AUTO: supervisor selected")
+assert wd["steps"][0]["output"]["summary"]=="DELEGATE:1"
+assert step["selected_agent_id"]==specialists[0]["id"]
+assert api("jobs/"+step["job_id"])["agent_id"]==specialists[0]["id"]
+api("jobs/"+step["job_id"]+"/review","POST",{"decision":"approve","digest":step["approval_digest"],"note":"CI specialist final"})
+print("PASS: bounded autonomous supervisor choice and final human approval")

@@ -70,7 +70,7 @@ def create(store,registry,providers,template_id,objective,data_class,interval_mi
             pins["search"]=p["fingerprint"]
         if t["skill_version"]!=SKILL_VERSION or any(registry.resolve(s["fingerprint"]) is None for s in stages):
             raise Conflict("Template configuration changed")
-        if document_ids and not all(knowledge.allowed(db,s["agent_id"],document_ids) for s in stages):
+        if document_ids and not all(knowledge.allowed(db,a,document_ids) for a in workflows.agent_ids(stages)):
             raise Conflict("Every agent needs document grants")
         if need_web and p["provider"]=="mock" and stages[0]["mode"]!="mock":
             raise Conflict("Mock search cannot enter live workflow")

@@ -62,3 +62,5 @@ RC3 final CI 49372026524 passed. RC4 initial backend CI 49373842006 passed exist
 RC4 final functional CI 49392739472 passed; security audit 49392739358 failed. RC5 adds stage-specific research API/browser coverage and two schedule/research tests; pending CI.
 
 RC6 adds four parallel execution tests (including actual overlapping stub calls), two-slot Compose configuration, runtime API/browser view and DAG rendering. Pending final CI. No live paid model calls or production deployment.
+
+RC6 final functional CI 49398116923 passed. RC6 audit 49398116906: backend 47 high, frontend 2 high/4 critical, Qdrant 160 high/7 critical (finding rows). RC7 adds PostgreSQL experimental runtime/CI, bounded supervisor and image updates. Final tests and scans pending.

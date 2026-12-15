@@ -62,10 +62,20 @@ def validate_graph(stages):
         raise Conflict("All stages must lead to the final stage")
     return parents
 
+def agent_ids(stages):
+    return {s["agent_id"] for s in stages}|{a for s in stages for a in (s.get("delegate_agents") or [])}
+
+def route_choice(output,options):
+    summary=output.get("summary","")
+    return next((o for i,o in enumerate(options,1) if summary=="DELEGATE:"+str(i)),None) if not output.get("blockers") else None
+
 def create_template(store,registry,name,stages,parent_id=None):
     if not isinstance(name,str) or not 1<=len(name.strip())<=100 or not 2<=len(stages)<=6:
         raise Conflict("Choose a name and 2–6 stages")
     validate_graph(stages)
+    if any(s.get("delegate_agents") for s in stages):
+        if len(stages)!=2 or stages[0].get("delegate_agents") or dependencies(stages[1],1)!=[0] or stages[0].get("auto_checks"):
+            raise Conflict("Delegation requires two stages: supervisor and one specialist slot; no separate supervisor auto checks")
     now=time.time();tid=uuid.uuid4().hex;family=tid;version=1
     with store.connection(True) as db:
         if db.execute("SELECT count(*) FROM workflow_templates").fetchone()[0]>=200:
@@ -80,7 +90,7 @@ def create_template(store,registry,name,stages,parent_id=None):
             version=latest+1
         snapshot=[]
         for i,stage in enumerate(stages):
-            if set(stage)-{'auto_checks','depends_on','rag_query','web_query'}!={"agent_id","model_profile","instruction","call_budget"}:
+            if set(stage)-{'auto_checks','depends_on','rag_query','web_query','delegate_agents'}!={"agent_id","model_profile","instruction","call_budget"}:
                 raise Conflict("Invalid workflow stage")
             checks=stage.get("auto_checks",[])
             if not isinstance(checks,list) or len(checks)>10 or any(not isinstance(c,dict) or set(c)!={"operator","text"} or c["operator"] not in {"contains","not_contains"} or not isinstance(c["text"],str) or not 1<=len(c["text"].strip())<=200 for c in checks):
@@ -100,7 +110,16 @@ def create_template(store,registry,name,stages,parent_id=None):
             model=registry.get(stage["model_profile"])
             if agent["mode"]!=model.mode:
                 raise Conflict("Agent and selected profile must use the same mode")
-            snapshot.append({**stage,"agent_name":agent["name"],"agent_version":agent["version"],
+            candidates=stage.get("delegate_agents") or []
+            options=[]
+            if candidates:
+                if not isinstance(candidates,list) or not 2<=len(candidates)<=3 or len(set(candidates))!=len(candidates) or stage["agent_id"] not in candidates or stages[0]["agent_id"] in candidates:
+                    raise Conflict("Choose 2–3 distinct specialist agents including the stage agent and excluding supervisor")
+                for aid in candidates:
+                    a=db.execute("SELECT id,name,version,mode FROM agents WHERE id=?",(aid,)).fetchone()
+                    if not a or a["mode"]!=model.mode: raise Conflict("Specialist agent unavailable or incompatible")
+                    options.append(dict(a))
+            snapshot.append({**stage,"delegate_options":options,"agent_name":agent["name"],"agent_version":agent["version"],
                              "mode":model.mode,"model":model.model,"fingerprint":model.fingerprint})
         if len({s["mode"] for s in snapshot})!=1:
             raise Conflict("Do not mix demo and live stages")
@@ -116,7 +135,7 @@ def _detail(db,rid):
     t=db.execute("SELECT * FROM workflow_templates WHERE id=?",(run["template_id"],)).fetchone()
     result["template"]=as_template(t)
     rows={r["seq"]:dict(r) for r in db.execute("""SELECT w.seq,w.job_id,j.status,j.review_note,j.review_digest,
-        p.output,p.error,(SELECT COALESCE(SUM(call_reservations),0) FROM runs WHERE job_id=j.id) AS reserved
+        p.output,p.error,j.agent_id AS selected_agent_id,(SELECT COALESCE(SUM(call_reservations),0) FROM runs WHERE job_id=j.id) AS reserved
         FROM workflow_steps w JOIN jobs j ON j.id=w.job_id JOIN phases p ON p.job_id=j.id AND p.seq=0
         WHERE w.run_id=?""",(rid,))}
     result["steps"]=[]
@@ -124,7 +143,8 @@ def _detail(db,rid):
         row=rows.get(i,{"seq":i,"job_id":None,"status":"pending","review_note":None,"review_digest":None,"output":None,"error":None,"reserved":0})
         row["output"]=json.loads(row["output"]) if row["output"] else None
         row["approval_digest"]=digest([row["output"]]) if row["status"]=="review" and row["output"] else None
-        result["steps"].append({**stage,**row,"depends_on":dependencies(stage,i)})
+        chosen=next((a for a in stage.get("delegate_options",[]) if a["id"]==row.get("selected_agent_id")),None)
+        result["steps"].append({**stage,**row,"depends_on":dependencies(stage,i),**({"agent_name":chosen["name"],"agent_version":chosen["version"]} if chosen else {})})
     result["call_budget"]=sum(s["call_budget"] for s in result["steps"])
     result["reserved_calls"]=sum(s["reserved"] for s in result["steps"])
     return result
@@ -168,7 +188,7 @@ def start(store,registry,template_id,objective,data_class,document_ids=(),search
             raise Conflict("Template configuration changed; create a new revision")
         if db.execute("SELECT count(*) FROM workflow_runs WHERE status='active'").fetchone()[0]>=20:
             raise Conflict("Maximum 20 active workflows")
-        if document_ids and not all(knowledge.allowed(db,s["agent_id"],document_ids) for s in stages):
+        if document_ids and not all(knowledge.allowed(db,a,document_ids) for a in agent_ids(stages)):
             raise Conflict("Every workflow agent must have grants for all shared documents")
     need_rag,need_web=research_plan(stages,document_ids,search_query)
     if (need_rag or need_web) and providers is None: raise Conflict("Provider registry unavailable")
@@ -214,7 +234,7 @@ def start(store,registry,template_id,objective,data_class,document_ids=(),search
             raise Conflict("Template configuration changed; create a new revision")
         if db.execute("SELECT count(*) FROM workflow_runs WHERE status='active'").fetchone()[0]>=20:
             raise Conflict("Maximum 20 active workflows")
-        if document_ids and not all(knowledge.allowed(db,s["agent_id"],document_ids) for s in json.loads(t["stages"])):
+        if document_ids and not all(knowledge.allowed(db,a,document_ids) for a in agent_ids(json.loads(t["stages"]))):
             raise Conflict("Workflow knowledge permission changed")
         if schedule_claim:
             sid,lease=schedule_claim
@@ -250,13 +270,22 @@ def advance(store,registry):
                 WHERE w.run_id=?""",(rid,))}
             evidence=json.loads(run["evidence"]) if run["evidence"] else {}
             docs=evidence.get("knowledge")
-            if docs and not all(knowledge.allowed(db,s["agent_id"],docs["document_ids"]) for s in stages):
+            if docs and not all(knowledge.allowed(db,a,docs["document_ids"]) for a in agent_ids(stages)):
                 stop(db,rid,"stopped","Workflow knowledge grant revoked",now);changed+=1
                 continue
             failed=next((i for i,r in linked.items() if r["status"] not in {"queued","running","review","approved"}),None)
             if failed is not None:
                 stop(db,rid,"stopped","Stage "+str(failed+1)+" "+linked[failed]["status"],now);changed+=1
                 continue
+            options=stages[-1].get("delegate_options",[])
+            if options and 0 in linked and linked[0]["status"]=="review":
+                r=linked[0];out=json.loads(r["output"]);chosen=route_choice(out,options)
+                if not chosen:
+                    stop(db,rid,"stopped","Supervisor returned no allowed delegation decision",now);changed+=1
+                    continue
+                sha=digest([out])
+                db.execute("UPDATE jobs SET status='approved',reviewed=?,updated=?,review_note=?,review_digest=? WHERE id=? AND status='review'",(now,now,"AUTO: supervisor selected "+chosen["name"]+" · v"+str(chosen["version"]),sha,r["id"]))
+                r.update(status="approved",review_digest=sha)
             for i,r in linked.items():
                 if r["status"]!="review" or i==len(stages)-1 or not stages[i].get("auto_checks"): continue
                 output=json.loads(r["output"])
@@ -272,7 +301,14 @@ def advance(store,registry):
             ready=[i for i,ds in enumerate(parents) if i not in linked and all(d in linked and linked[d]["status"]=="approved" for d in ds)]
             prepared=[]
             for i in ready:
-                stage=stages[i];model=registry.resolve(stage["fingerprint"])
+                stage=stages[i]
+                if stage.get("delegate_options"):
+                    chosen=route_choice(json.loads(linked[0]["output"]),stage["delegate_options"])
+                    if not chosen:
+                        stop(db,rid,"stopped","Invalid delegation decision",now);changed+=1
+                        break
+                    stage={**stage,"agent_id":chosen["id"],"agent_name":chosen["name"],"agent_version":chosen["version"]}
+                model=registry.resolve(stage["fingerprint"])
                 if model is None or run["skill_version"]!=SKILL_VERSION:
                     stop(db,rid,"stopped","Pinned configuration unavailable; no new job",now);changed+=1
                     break
@@ -292,7 +328,10 @@ def advance(store,registry):
             else:
                 for seq,stage,model,context in prepared:
                     jid=uuid.uuid4().hex
-                    requirement=canonical({"workflow_objective":run["objective"],"stage_instruction":stage["instruction"]})
+                    task={"workflow_objective":run["objective"],"stage_instruction":stage["instruction"]}
+                    if seq==0 and options:
+                        task["factory_supervisor_options"]=[{"choice":i,"name":o["name"],"version":o["version"]} for i,o in enumerate(options,1)]
+                    requirement=canonical(task)
                     db.execute("""INSERT INTO jobs(id,title,requirement,kind,agent_id,mode,model,fingerprint,skill_version,
                         status,created,updated,call_budget,model_profile,workflow_context,knowledge_context,web_context)
                         VALUES(?,?,?,'agent',?,?,?,?,?,'queued',?,?,?,?,?,?,?)""",

@@ -60,3 +60,38 @@ jobs:
       - name: Stop ephemeral stack
         if: always()
         run: docker compose down -v
+
+  postgres-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: portable
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Configure isolated PostgreSQL test
+        run: |
+          token=$(openssl rand -hex 32)
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$token"
+          echo "::add-mask::$password"
+          echo "FACTORY_TOKEN=$token" >> "$GITHUB_ENV"
+          echo "FACTORY_POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "FACTORY_POSTGRES_DSN=postgresql://factory:$password@postgres:5432/factory" >> "$GITHUB_ENV"
+          echo "FACTORY_PROVIDER=mock" >> "$GITHUB_ENV"
+          echo "FACTORY_MODEL_CONCURRENCY=2" >> "$GITHUB_ENV"
+          echo "SEARCH_PROVIDER=mock" >> "$GITHUB_ENV"
+          echo "EXPECTED_DATABASE=postgresql" >> "$GITHUB_ENV"
+          echo 'MODEL_PROFILES_JSON=[{"id":"ci-demo","mode":"mock"}]' >> "$GITHUB_ENV"
+          echo 'SEARCH_PROFILES_JSON=[{"id":"ci-search","provider":"mock"}]' >> "$GITHUB_ENV"
+      - name: Start PostgreSQL stack
+        run: docker compose -f compose.yaml -f compose.postgres.yaml up -d --build
+      - name: Full API regression with PostgreSQL
+        run: python3 scripts/smoke.py
+      - name: Office RAG with PostgreSQL
+        run: docker compose -f compose.yaml -f compose.postgres.yaml exec -T api python - < scripts/knowledge-office-smoke.py
+      - name: Stop ephemeral PostgreSQL stack
+        if: always()
+        run: docker compose -f compose.yaml -f compose.postgres.yaml down -v

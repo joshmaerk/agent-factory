@@ -303,7 +303,11 @@ class Store:
             agent = db.execute("SELECT instructions FROM agents WHERE id=?", (row["agent_id"],)).fetchone() if row["agent_id"] else None
             source=db.execute("SELECT name,instructions,version FROM agents WHERE id=?",(row["source_agent_id"],)).fetchone() if row["source_agent_id"] else None
             assets=[dict(r) for r in db.execute("SELECT s.slug,s.version,s.body,s.sha256 FROM custom_skills s JOIN job_skills j ON s.id=j.skill_id WHERE j.job_id=? ORDER BY s.slug,s.version",(row["job_id"],))]
-            return {**dict(row),"lease":lease,"previous":previous,"instructions":agent["instructions"] if agent else None,
+            supervisor=False
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workflow_steps'").fetchone():
+                linked=db.execute("""SELECT s.seq,t.stages FROM workflow_steps s JOIN workflow_runs r ON r.id=s.run_id JOIN workflow_templates t ON t.id=r.template_id WHERE s.job_id=?""",(row["job_id"],)).fetchone()
+                supervisor=bool(linked and linked["seq"]==0 and json.loads(linked["stages"])[-1].get("delegate_options"))
+            return {**dict(row),"is_supervisor":supervisor,"lease":lease,"previous":previous,"instructions":agent["instructions"] if agent else None,
                     "source_agent":dict(source) if source else None,"custom_skills":assets,
                     "workflow_context":json.loads(row["workflow_context"]) if row["workflow_context"] else None,
                     "knowledge_context":knowledge,"web_context":json.loads(row["web_context"]) if row["web_context"] else None}

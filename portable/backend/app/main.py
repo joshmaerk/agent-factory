@@ -77,6 +77,7 @@ class WorkflowStage(BaseModel):
     depends_on: list[Annotated[int,Field(strict=True,ge=0,le=5)]] | None=Field(default=None,max_length=5)
     rag_query: str | None=Field(default=None,min_length=1,max_length=500)
     web_query: str | None=Field(default=None,min_length=1,max_length=500)
+    delegate_agents: list[AssetId]=Field(default_factory=list,max_length=3)
 
 class WorkflowTemplateBody(BaseModel):
     model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc.7 — bounded delegation, experimental PostgreSQL, security remediation
+- Optional PostgreSQL runtime and transactional offline migration; separate full integration CI.
+- Supervisor selects one approved specialist from a fixed allowlist, actual chosen revision recorded; final manual review.
+- Qdrant and nginx upgrades, additional PostgreSQL image scan. Production security remains gated.
+
 ## 1.0.0-rc.6 — bounded parallel model execution
 - Opt-in 1–3 model slots, atomic claims and cost reservations, discard stopped workflow results, live runtime dashboard and SVG DAG preview.
 
