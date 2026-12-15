@@ -68,3 +68,5 @@ RC6 final functional CI 49398116923 passed. RC6 audit 49398116906: backend 47 hi
 Initial RC7 49467075432 failed at frontend image build: vendor GeoIP module pins older nginx. Replace with standard Alpine nginx package, unprivileged user and read-only web container, no vendor modules. Add separate actual PostgreSQL migration smoke and non-superuser role verification. New CI required.
 
 RC7 49467414199: PostgreSQL started; migration fixture rejected default policy due row sequence type comparison. Normalize row values to tuple. RC7 audit 49467414243 confirmed web 0 HIGH/CRITICAL, backend 47 HIGH, Qdrant 97 HIGH/3 CRITICAL, PostgreSQL 28 HIGH/1 CRITICAL. Next increment upgrades Qdrant to 1.20.3, switches backend to Alpine, patches postgres and removes unused gosu while running as postgres, adds isolated storage network and Security Center. Fresh CI required.
+
+RC7 49467414199 SQLite: 104 unit tests and previous API features passed; delegation smoke had only two seeded agent revisions, not three. Seed an additional specialist and add three unit tests for allowed choice, invalid route and self-delegation rejection. Rerun required.

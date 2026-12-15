@@ -156,3 +156,36 @@ class WorkflowTest(unittest.TestCase):
         other=Store(self.s.db);other.init();w.init(other)
         self.assertEqual(w.advance(other,self.registry),0)
         self.assertEqual([s["job_id"] for s in w.detail(other,r["id"])["steps"]],ids)
+
+    def delegation(self):
+        j=self.store.create("Specialist","Synthetic",self.s)
+        for _ in range(6): self.assertTrue(tick(self.store,self.s))
+        self.approve(j["id"])
+        specialist=next(a for a in self.store.agents() if a["job_id"]==j["id"])
+        choices=[specialist["id"],self.agents[1]["id"]]
+        stages=[self.stages[0],{**self.stages[1],"delegate_agents":choices}]
+        template=w.create_template(self.store,self.registry,"Delegation",stages)
+        run=w.start(self.store,self.registry,template["id"],"Synthetic","SYNTHETIC")
+        return run,choices
+    def test_delegation_chooses_allowlisted_agent(self):
+        r,choices=self.delegation();self.first(r)
+        self.assertTrue(tick(self.store,self.registry))
+        self.assertEqual(w.advance(self.store,self.registry),1)
+        d=w.detail(self.store,r["id"])
+        self.assertEqual(d["steps"][0]["status"],"approved")
+        self.assertEqual(d["steps"][1]["selected_agent_id"],choices[0])
+        self.assertTrue(tick(self.store,self.registry))
+        self.assertEqual(w.advance(self.store,self.registry),0)
+        self.assertEqual(w.detail(self.store,r["id"])["steps"][1]["status"],"review")
+    def test_delegation_invalid_decision_stops(self):
+        r,choices=self.delegation();self.first(r)
+        run=self.store.claim(self.registry)
+        self.assertTrue(run["is_supervisor"])
+        self.store.finish(run,output={"summary":"DELEGATE:99","content":"Invalid","blockers":[]})
+        w.advance(self.store,self.registry)
+        d=w.detail(self.store,r["id"])
+        self.assertEqual(d["status"],"stopped")
+        self.assertIsNone(d["steps"][1]["job_id"])
+    def test_supervisor_cannot_delegate_to_self(self):
+        with self.assertRaises(Conflict):
+            w.create_template(self.store,self.registry,"Invalid",[self.stages[0],{**self.stages[1],"delegate_agents":[a["id"] for a in self.agents]}])

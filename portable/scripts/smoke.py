@@ -300,6 +300,9 @@ assert runtime["configured_model_slots"]==2 and runtime["database"]==os.getenv("
 assert len(runtime["active"])<=2
 print("PASS: configured two-slot model runtime")
 
+specialist_job=api("jobs","POST",{"title":"CI specialist","requirement":"Synthetic specialist","data_class":"SYNTHETIC"})
+specialist_detail=wait(specialist_job)
+api("jobs/"+specialist_job["id"]+"/review","POST",{"decision":"approve","digest":specialist_detail["digest"],"note":"CI specialist"})
 delegates=api("agents")
 supervisor=next(a for a in delegates if a["mode"]=="mock")
 specialists=[a for a in delegates if a["id"]!=supervisor["id"] and a["mode"]=="mock"][:2]
