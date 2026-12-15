@@ -47,7 +47,8 @@ class PinnedProviders:
             raise Conflict("Selected research profile changed; recreate schedule")
         return p
     def index(self,store):
-        return Qdrant(Embedder(self.resolve(store,"embedding")))
+        from .sql_index import make_index
+        return make_index(store,Embedder(self.resolve(store,"embedding")))
 
 def create(store,registry,providers,template_id,objective,data_class,interval_minutes,max_runs,document_ids=(),search_query=None,calendar_rule=None):
     if (type(interval_minutes) is not int or not 15<=interval_minutes<=10080 or

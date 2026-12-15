@@ -31,7 +31,7 @@ def validate(kind,p,strict=True):
     if needs_model and not model.strip(): raise ValueError("Provider model required")
     if needs_base:
         u=urlsplit(base)
-        if not u.hostname or u.username or u.password or u.query or u.fragment or (u.scheme!="https" and not (u.scheme=="http" and u.hostname=="host.docker.internal" and not key)):
+        if not u.hostname or u.username or u.password or u.query or u.fragment or (u.scheme!="https" and not (u.scheme=="http" and u.hostname in {"host.docker.internal","127.0.0.1","localhost"} and not key)):
             raise ValueError("Trusted HTTPS or keyless local endpoint required")
     if strict and ((not needs_model and model) or (not needs_base and base) or (key and mode not in {"openai-compatible","brave","openai-web"})):
         raise ValueError("Unexpected provider configuration")
@@ -113,4 +113,5 @@ class Profiles:
         return self.summary(store)
 
     def index(self,store):
-        return Qdrant(Embedder(self.resolve(store,"embedding")))
+        from .sql_index import make_index
+        return make_index(store,Embedder(self.resolve(store,"embedding")))

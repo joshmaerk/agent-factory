@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS knowledge_grants (
 """
 def init(store):
     with store.connection() as db: db.executescript(SCHEMA)
+    from .sql_index import init as vector_init
+    vector_init(store)
 
 def create_collection(store,name):
     name=name.strip()
@@ -61,13 +63,18 @@ def ingest(store,index,collection_id,name,data,data_class):
         old=db.execute("SELECT * FROM knowledge_documents WHERE collection_id=? AND name=? AND sha256=? AND embedding=?",(collection_id,name,sha,index.identity)).fetchone()
         if old: return dict(old)
         if db.execute("SELECT count(*) FROM knowledge_documents").fetchone()[0]>=200: raise Conflict("Document limit")
-    index.add(did,chunks)
+    from .sql_index import SQLIndex
+    prepared=index.prepare(chunks) if isinstance(index,SQLIndex) else None
+    if prepared is None: index.add(did,chunks)
+    from .azure_archive import archive_document
+    archive_document(did,collection_id,name,sha,data,data_class)
     with store.connection(True) as db:
         old=db.execute("SELECT * FROM knowledge_documents WHERE collection_id=? AND name=? AND sha256=? AND embedding=?",(collection_id,name,sha,index.identity)).fetchone()
         if old: return dict(old)
         if db.execute("SELECT count(*) FROM knowledge_documents").fetchone()[0]>=200: raise Conflict("Document limit")
         db.execute("INSERT INTO knowledge_documents VALUES(?,?,?,?,?,?,?)",(did,collection_id,name,sha,data_class,index.identity,time.time()))
         db.executemany("INSERT INTO knowledge_chunks VALUES(?,?,?,?)",[(c["id"],did,c["locator"],c["text"]) for c in chunks])
+        if prepared is not None: index.commit(db,did,prepared)
         return dict(db.execute("SELECT * FROM knowledge_documents WHERE id=?",(did,)).fetchone())
 
 def grant(store,agent_id,document_id,enabled):

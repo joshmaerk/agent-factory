@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 type Api=<T>(path:string,method?:string,body?:unknown)=>Promise<T>;
-type Runtime={configured_model_slots:number;active:{id:string;title:string;model_profile:string;model:string;code:string;expires:number}[];queued:number;database:string;worker_scope:string};
+type Runtime={configured_model_slots:number;active:{id:string;title:string;model_profile:string;model:string;code:string;expires:number}[];queued:number;database:string;vector_backend?:string;azure_archive?:boolean;worker_scope:string};
 export function RuntimeCenter({api,openJob}:{api:Api;openJob:(id:string)=>void}){
  const [r,setR]=useState<Runtime|null>(null),[error,setError]=useState("");
  useEffect(()=>{let active=true,loading=false;async function refresh(){if(loading)return;loading=true;try{const data=await api<Runtime>("runtime");if(active){setR(data);setError("")}}catch(e){if(active)setError(String(e))}finally{loading=false}}void refresh();const t=window.setInterval(refresh,2000);return()=>{active=false;window.clearInterval(t)}},[]);

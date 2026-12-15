@@ -14,6 +14,9 @@ from . import workflows,knowledge,routing,websearch,quality,engineering,provider
 from .vector_index import Qdrant,Embedder
 import base64
 import binascii
+import os
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 
 AssetId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
 
@@ -214,7 +217,7 @@ def create_app(settings=None):
         provider_profiles.init(store)
         workflow_scheduler.init(store)
         yield
-    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.7",lifespan=lifespan,
+    app=FastAPI(title="Portable Agent Factory",version="1.0.0-rc.8",lifespan=lifespan,
                 docs_url=None,redoc_url=None,openapi_url=None)
 
     def auth(authorization: str | None = Header(default=None)):
@@ -246,7 +249,7 @@ def create_app(settings=None):
             db.execute("BEGIN")
             counts={r["status"]:r["n"] for r in db.execute("SELECT status,count(*) AS n FROM phases GROUP BY status")}
             active=[dict(r) for r in db.execute("SELECT j.id,j.title,j.model_profile,j.model,p.code,p.expires FROM jobs j JOIN phases p ON p.job_id=j.id WHERE p.status='running' ORDER BY j.created")]
-        return {"configured_model_slots":model_concurrency(),"active":active,"queued":counts.get("queued",0),"database":store.engine,"worker_scope":"single-process-bounded-threads"}
+        return {"configured_model_slots":model_concurrency(),"active":active,"queued":counts.get("queued",0),"database":store.engine,"vector_backend":__import__("app.sql_index",fromlist=["backend"]).backend(),"azure_archive":bool(os.getenv("FACTORY_AZURE_STORAGE_ACCOUNT")),"worker_scope":"single-process-bounded-threads"}
 
     @app.get("/api/config",dependencies=protected)
     def config():
@@ -506,6 +509,20 @@ def create_app(settings=None):
     @app.post("/api/jobs/{job_id}/review",dependencies=protected)
     def review(job_id:str,body:ReviewBody):
         return translate(lambda:store.review(job_id,body.digest,body.decision,body.note))
+    ui=os.getenv("FACTORY_UI_DIR")
+    if ui:
+        folder=Path(ui).resolve()
+        if not (folder/"index.html").is_file():raise RuntimeError("Build frontend before starting")
+        @app.middleware("http")
+        async def security_headers(request,call_next):
+            response=await call_next(request)
+            response.headers["X-Content-Type-Options"]="nosniff"
+            response.headers["X-Frame-Options"]="DENY"
+            response.headers["Referrer-Policy"]="no-referrer"
+            response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+            if request.url.path.startswith("/api/"):response.headers["Cache-Control"]="no-store"
+            return response
+        app.mount("/",StaticFiles(directory=str(folder),html=True),name="frontend")
     return app
 
 app=create_app()

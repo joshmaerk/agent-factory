@@ -17,6 +17,11 @@ def request(url,method="GET",body=None,headers=None,timeout=20):
     if len(raw)>8*1024*1024: raise ValueError("Oversized index response")
     return json.loads(raw)
 
+def ollama_url():
+    host=os.getenv("FACTORY_LOCAL_MODEL_HOST","host.docker.internal")
+    if host not in {"host.docker.internal","127.0.0.1","localhost"}:raise ValueError("Invalid local model host")
+    return "http://"+host+":11434"
+
 class Embedder:
     def __init__(self,config=None):
         config=config if config is not None else {"mode":os.getenv("RAG_EMBEDDING_MODE","lexical"),
@@ -35,7 +40,7 @@ class Embedder:
             self.identity="ollama:"+self.model
         else:
             p=urlsplit(self.base)
-            if not p.hostname or p.username or p.password or p.query or p.fragment or (p.scheme!="https" and not (p.scheme=="http" and p.hostname=="host.docker.internal" and not self.key)):
+            if not p.hostname or p.username or p.password or p.query or p.fragment or (p.scheme!="https" and not (p.scheme=="http" and p.hostname in {"host.docker.internal","127.0.0.1","localhost"} and not self.key)):
                 raise ValueError("Trusted HTTPS embedding endpoint required")
             self.identity="compatible:"+self.model+":"+hashlib.sha256(self.base.encode()).hexdigest()[:16]
     def vectors(self,texts):
@@ -49,7 +54,7 @@ class Embedder:
                 result.append([x/(norm or 1) for x in v])
             return result
         if self.mode=="ollama":
-            data=request("http://host.docker.internal:11434/api/embed","POST",{"model":self.model,"input":texts,"truncate":False})
+            data=request(ollama_url()+"/api/embed","POST",{"model":self.model,"input":texts,"truncate":False})
             vs=data["embeddings"]
         else:
             data=request(self.base+"/embeddings","POST",{"model":self.model,"input":texts},
