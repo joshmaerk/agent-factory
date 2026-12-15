@@ -53,3 +53,6 @@ RC3 adds optional conservative daily EUR reservations for chat/evaluator request
 RC4: static DAG, shared-source fan-out/join and IANA weekday schedules. Remaining true parallel inference, per-stage research, conditional routing, PostgreSQL and container remediation.
 
 RC5: stage-specific fixed research at workflow start; RC6: bounded concurrent model execution and graphical DAG/runtime views. Remaining adaptive per-stage research, conditional routing, drag/drop, supervisor, PostgreSQL, container remediation, real-provider concurrency and host validation.
+
+### Enterprise release gate
+Siehe [Enterprise Readiness](ENTERPRISE-READINESS.md). Multiuser identity, RBAC, per-workspace isolation across all stores and execution paths, authenticated audit and negative security tests are mandatory before shared use. UX work does not remove that gate.

@@ -171,3 +171,6 @@ With mock stack running, export the same FACTORY_TOKEN locally and run `python s
 
 ## Engineering
 See [ROADMAP](docs/ROADMAP.md), [HANDOVER](HANDOVER.md), [AGENTS](AGENTS.md). Use the root GitHub Copilot prompt /start-portable-agent-factory. Keep native Power Platform files outside this module unchanged.
+
+## Enterprise UX / RC8 follow-up (review branch)
+Die Registry zeigt offene Aufträge je Agentenversion; Agentenentwicklung ist direkt erreichbar. Die Workflow-Ansicht unterscheidet mögliche und tatsächlich gewählte Supervisor-Pfade. Ein ungültiger Token öffnet nicht das Control Center. Siehe [Enterprise Readiness](docs/ENTERPRISE-READINESS.md) für Release-Blocker. Diese Edition bleibt bis zur serverseitigen Isolationsabnahme ausdrücklich Single-Operator.

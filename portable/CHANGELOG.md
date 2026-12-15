@@ -79,3 +79,8 @@
 - Localhost-only Docker deployment, token authentication, test suite and smoke test.
 - Roadmap for provider evaluations, registry versions, secure tool gateway, multiuser control and hardened release engineering.
 - No claim of production readiness or real model verification.
+
+## RC8 Enterprise UX follow-up (pending CI)
+- Authentifizierungsfehler vor Öffnen der App, direkter Einstieg in die Agentenanlage, Prozesshilfe und klarere Eingabefelder.
+- Serverseitige Auftragsstatus je Agentenversion und begrenzte Supervisor-Aufrufpfade im Frontend.
+- Erweiterter Browser-Smoke und Store-Regression; keine neue Enterprise-Freigabe.
