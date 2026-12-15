@@ -23,3 +23,6 @@ Additional hardening still required: lock dependencies and pin image digests, re
 | Qdrant 1.19.2 | 97 | 3 | 54 |
 | PostgreSQL 18.7 | 28 | 1 | 29 |
 Nginx remediation confirmed at this commit. Latest patch Qdrant 1.20.3, Alpine backend and nonroot PostgreSQL image without unused gosu added; full rescan required. Preserve strict severity gate. No production clearance.
+
+## Hardened-image audit 49467813551
+Backend, web and PostgreSQL: zero HIGH or CRITICAL rows. Qdrant 1.20.3: 80 HIGH, zero CRITICAL, 34 with fix indications (9 OS, 25 Node package rows). Audit summary commit eb8af1f123fa1f6ac2d74e53fb8d55c182a4034d is the checked-out CI merge commit; head 6860b49dacd1bacdd3e5bc51562cd85afb03b93b. Apply Qdrant Debian updates in local derived image without deleting vendor SBOM. Remaining npm fixes require upstream component review and are not waived. Latest driver and Qdrant rebuild must be rescanned; no production clearance.

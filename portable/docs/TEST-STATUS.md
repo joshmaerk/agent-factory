@@ -72,3 +72,5 @@ RC7 49467414199: PostgreSQL started; migration fixture rejected default policy d
 RC7 49467414199 SQLite: 104 unit tests and previous API features passed; delegation smoke had only two seeded agent revisions, not three. Seed an additional specialist and add three unit tests for allowed choice, invalid route and self-delegation rejection. Rerun required.
 
 RC7 49467813905: PostgreSQL service healthy, API did not reach health. Original CI did not capture application startup logs; suspected pure ctypes libpq lookup on Alpine, not confirmed. Select musllinux-supported psycopg binary distribution and build-time import test; capture diagnostic logs on failure. New CI needed.
+
+RC7 49468036375: PostgreSQL start and transactional migration smoke passed (separate empty database, preserved digests, non-superuser role). API regression in progress at verification. SQLite prior run 49467891660 passed unit, full API including delegation and Office integration. Hardened image audit 49467813551 confirmed zero critical, 80 high only in Qdrant. Apply Qdrant OS updates, retain vendor SBOM and rerun. No claim that Qdrant high findings or latest build are cleared.

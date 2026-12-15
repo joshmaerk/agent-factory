@@ -47,10 +47,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/factory-images" security-reports
           docker build -t factory-api:scan portable/backend
           docker build -t factory-web:scan portable/frontend
-          docker pull qdrant/qdrant:v1.20.3
+          docker build -t factory-qdrant:scan portable/qdrant
           docker save -o "$RUNNER_TEMP/factory-images/api.tar" factory-api:scan
           docker save -o "$RUNNER_TEMP/factory-images/web.tar" factory-web:scan
-          docker save -o "$RUNNER_TEMP/factory-images/qdrant.tar" qdrant/qdrant:v1.20.3
+          docker save -o "$RUNNER_TEMP/factory-images/qdrant.tar" factory-qdrant:scan
           docker build -t factory-postgres:scan portable/postgres
           docker save -o "$RUNNER_TEMP/factory-images/postgres.tar" factory-postgres:scan
           # Archives contain only synthetic build images; scanner has no DAC override capability.

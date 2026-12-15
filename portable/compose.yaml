@@ -12,7 +12,7 @@ services:
       - factory-vectors:/vectors
       - ${FACTORY_BACKUP_DIR:-./backups}:/backup
   qdrant:
-    image: qdrant/qdrant:v1.20.3
+    build: ./qdrant
     networks: [storage]
     environment:
       QDRANT__TELEMETRY_DISABLED: "true"

@@ -1,7 +1,7 @@
 import {useState} from "react";
 type Finding={name:string;high:number;critical:number;fixable:number};
 type Report={run_id:string;commit:string;date:string;images:Finding[]};
-const historical:Report={run_id:"49467414243",commit:"3cdb92fe6eff5299852d4fc96994b99d428beef3",date:"2026-12-15",images:[{name:"Backend",high:47,critical:0,fixable:0},{name:"Frontend",high:0,critical:0,fixable:0},{name:"Qdrant",high:97,critical:3,fixable:54},{name:"PostgreSQL",high:28,critical:1,fixable:29}]};
+const historical:Report={run_id:"49467813551",commit:"eb8af1f123fa1f6ac2d74e53fb8d55c182a4034d",date:"2026-12-15",images:[{name:"Backend",high:0,critical:0,fixable:0},{name:"Frontend",high:0,critical:0,fixable:0},{name:"Qdrant",high:80,critical:0,fixable:34},{name:"PostgreSQL",high:0,critical:0,fixable:0}]};
 function validate(x:unknown):Report{
  if(typeof x!=="object"||!x)throw Error("Ungültiges Format");
  const r=x as Report;
