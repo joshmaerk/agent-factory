@@ -18,3 +18,5 @@ backups/
 .native-data/
 .native-venv/
 azure/*.zip
+
+azure/parameters.local.json

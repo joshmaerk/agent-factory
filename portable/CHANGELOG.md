@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-rc.8 — multi-platform deployment
+- Native Windows/macOS start scripts, shared process supervisor, SQL vector backend, same-origin React static hosting.
+- Azure code-only package, App Service/Storage Bicep and Blob/Table document archive using managed identity. Existing Docker and PostgreSQL overlay retained.
+
 ## 1.0.0-rc.7 — bounded delegation, experimental PostgreSQL, security remediation
 - Optional PostgreSQL runtime and transactional offline migration; separate full integration CI.
 - Supervisor selects one approved specialist from a fixed allowlist, actual chosen revision recorded; final manual review.

@@ -1,6 +1,15 @@
-# Portable Agent Factory — MVP 1.0 RC7
+# Portable Agent Factory — MVP 1.0 RC8
 
 Self-hosted, single-operator Agent Factory: Python/FastAPI, SQLite, background worker, React/TypeScript, Docker Compose. Separate from the Power Platform edition.
+
+## Native Windows/macOS (without Docker)
+Install Python 3.12 and Node.js 22. In portable/:
+- Windows: .\start-windows.ps1 (or start-windows.cmd), or py -3.12 scripts/native.py run.
+- macOS: bash start-macos.command, or python3.12 scripts/native.py run.
+First run creates private .native.env and .native-venv, installs dependencies and builds React. Later use start instead of run to skip install/build. Open http://127.0.0.1:8080, token in .native.env. Ctrl+C stops the foreground supervisor. Local DB .native-data/factory.sqlite3; separate from Compose volumes. No Docker/Qdrant needed. SQL vectors with bounded exact cosine retrieval. Existing Qdrant index requires explicit document reimport; do not switch backend in-place and expect old sources to work. Use native Ollama http://127.0.0.1:11434/v1 and an installed model when enabled. Default mock/lexical/offline. Windows file access relies on the user's private directory ACL; do not place secrets in a shared folder. For native backup stop both processes and copy .native-data directory and private configuration to protected storage; no native restore automation yet.
+
+## Azure App Service (without custom Docker image)
+See azure/README.md for Bicep, code-only ZIP build, provisioning what-if and deployment script. Existing private PostgreSQL, VNet and Key Vault prerequisites; Blob originals and Table metadata with Managed Identity; no separate vector server. One instance only, no production deployment validated.
 
 ## Start locally
 Requirements: Docker with Compose v2 and Python for token generation.
