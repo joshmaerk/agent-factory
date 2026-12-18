@@ -42,6 +42,43 @@ class FactoryTest(unittest.TestCase):
         with self.assertRaises(Conflict):
             self.store.create("Live","Synthetic task",replace(self.s,mode="openai-compatible"),a["id"])
 
+    def test_agent_activity_counts_and_focus(self):
+        j=self.complete()
+        self.store.review(j["id"],j["digest"],"approve","Manual review")
+        a=self.store.agents()[0]
+        self.assertEqual(self.store.agent_activity()[0]["focus_job_id"],None)
+        job=self.store.create("Activity","Synthetic task",self.s,a["id"])
+        activity=self.store.agent_activity()[0]
+        self.assertEqual((activity["queued"],activity["review"],activity["focus_job_id"]),(1,0,job["id"]))
+        self.assertTrue(tick(self.store,self.s))
+        activity=self.store.agent_activity()[0]
+        self.assertEqual((activity["queued"],activity["review"]),(0,1))
+        detail=self.store.detail(job["id"])
+        self.store.review(job["id"],detail["digest"],"approve","Manual review")
+        self.assertIsNone(self.store.agent_activity()[0]["focus_job_id"])
+
+    def test_activity_index_additive_migration_and_full_history(self):
+        j=self.complete()
+        self.store.review(j["id"],j["digest"],"approve","Manual review")
+        a=self.store.agents()[0]
+        old=self.store.create("Old active job","Synthetic task",self.s,a["id"])
+        # Create newer closed jobs without model calls to exceed the capped jobs list.
+        with self.store.connection(True) as db:
+            for i in range(105):
+                db.execute("""INSERT INTO jobs(id,title,requirement,kind,agent_id,mode,model,
+                    fingerprint,skill_version,status,created,updated)
+                    SELECT ?,title,requirement,kind,agent_id,mode,model,fingerprint,
+                    skill_version,'approved',created+1,updated+1 FROM jobs WHERE id=?""",
+                    (f"history-{i}",old["id"]))
+            db.execute("DROP INDEX jobs_agent_activity")
+        self.store.init()
+        self.assertNotIn(old["id"],{row["id"] for row in self.store.jobs()})
+        activity=self.store.agent_activity()[0]
+        self.assertEqual((activity["queued"],activity["focus_job_id"]),(1,old["id"]))
+        with self.store.connection() as db:
+            plan=db.execute("EXPLAIN QUERY PLAN SELECT count(*) FROM jobs WHERE agent_id=? AND status='queued'",(a["id"],)).fetchall()
+            self.assertTrue(any("jobs_agent_activity" in row["detail"] for row in plan),[dict(row) for row in plan])
+
     def test_review_hash_and_duplicate(self):
         j=self.complete()
         with self.assertRaises(Conflict):

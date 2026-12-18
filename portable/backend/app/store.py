@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS schedules (
  last_job_id TEXT REFERENCES jobs(id),last_error TEXT
 );
 CREATE INDEX IF NOT EXISTS phase_queue ON phases(status, ready);
+CREATE INDEX IF NOT EXISTS jobs_agent_activity ON jobs(agent_id,status,updated,id);
 """
 
 def canonical(obj):
@@ -201,6 +202,19 @@ class Store:
                 (SELECT count(*) FROM phases p WHERE p.job_id=j.id AND p.status='done') AS completed,
                 (SELECT count(*) FROM phases p WHERE p.job_id=j.id) AS total
                 FROM jobs j ORDER BY created DESC LIMIT 100""")]
+
+    def agent_activity(self):
+        """Counts across the complete job history, not the capped job list."""
+        with self.connection() as db:
+            return [dict(r) for r in db.execute("""SELECT a.id AS agent_id,
+                (SELECT count(*) FROM jobs j WHERE j.agent_id=a.id AND j.status='running') AS running,
+                (SELECT count(*) FROM jobs j WHERE j.agent_id=a.id AND j.status='queued') AS queued,
+                (SELECT count(*) FROM jobs j WHERE j.agent_id=a.id AND j.status='review') AS review,
+                (SELECT count(*) FROM jobs j WHERE j.agent_id=a.id AND j.status='blocked') AS blocked,
+                (SELECT j.id FROM jobs j WHERE j.agent_id=a.id AND j.status IN ('running','queued','review','blocked')
+                 ORDER BY CASE j.status WHEN 'running' THEN 0 WHEN 'review' THEN 1 WHEN 'blocked' THEN 2 ELSE 3 END,
+                 j.updated DESC,j.id LIMIT 1) AS focus_job_id
+                FROM agents a ORDER BY a.created DESC""")]
 
     def agents(self):
         with self.connection() as db:

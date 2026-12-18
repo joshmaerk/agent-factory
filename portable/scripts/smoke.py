@@ -37,6 +37,8 @@ assert api("jobs/"+j["id"]+"/review","POST",{"decision":"approve","digest":d["di
 agent=next(a for a in api("agents") if a["job_id"]==j["id"])
 j2=api("jobs","POST",{"title":"CI agent run","requirement":"Synthetic test","data_class":"SYNTHETIC","agent_id":agent["id"]})
 assert len(wait(j2)["phases"])==1
+activity=next(x for x in api("agent-activity") if x["agent_id"]==agent["id"])
+assert activity["review"]>=1 and activity["focus_job_id"]==j2["id"],activity
 asset=api("custom-skills","POST",{"markdown":"---\nname: smoke-skill\ndescription: Synthetic test\n---\nText only."})
 rev=api("jobs","POST",{"title":"CI revision","requirement":"Improve clarity","data_class":"SYNTHETIC","source_agent_id":agent["id"],"skill_ids":[asset["id"]]})
 rd=wait(rev)

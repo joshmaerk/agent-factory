@@ -482,6 +482,10 @@ def create_app(settings=None):
     def import_skill(body:SkillImport):
         return translate(lambda:store.import_skill(body.markdown))
 
+    @app.get("/api/agent-activity",dependencies=protected)
+    def agent_activity():
+        return store.agent_activity()
+
     @app.get("/api/agents",dependencies=protected)
     def agents():
         return store.agents()

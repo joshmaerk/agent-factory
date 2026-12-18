@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.0.0-rc.8 — multi-platform deployment
-- Review fixes: reject unresolved Key Vault authentication references at startup; align native SearXNG loopback validation at registry and execution.
+- Review fixes: reject unresolved Key Vault authentication references; align native SearXNG validation; index full-history activity; assert populated mobile DAG/delegation views.
 - Native Windows/macOS start scripts, shared process supervisor, SQL vector backend, same-origin React static hosting.
 - Azure code-only package, App Service/Storage Bicep and Blob/Table document archive using managed identity. Existing Docker and PostgreSQL overlay retained.
 
@@ -80,3 +80,8 @@
 - Localhost-only Docker deployment, token authentication, test suite and smoke test.
 - Roadmap for provider evaluations, registry versions, secure tool gateway, multiuser control and hardened release engineering.
 - No claim of production readiness or real model verification.
+
+## RC8 Enterprise UX follow-up (pending CI)
+- Authentifizierungsfehler vor Öffnen der App, direkter Einstieg in die Agentenanlage, Prozesshilfe und klarere Eingabefelder.
+- Serverseitige Auftragsstatus je Agentenversion und begrenzte Supervisor-Aufrufpfade im Frontend.
+- Erweiterter Browser-Smoke und Store-Regression; keine neue Enterprise-Freigabe.
