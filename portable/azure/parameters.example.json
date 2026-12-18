@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "appName": {
+      "value": "replace-unique-factory-app"
+    },
+    "storageName": {
+      "value": "replaceuniquestorage"
+    },
+    "vaultName": {
+      "value": "replace-existing-vault"
+    },
+    "postgresSecretUri": {
+      "value": "https://replace-existing-vault.vault.azure.net/secrets/factory-postgres"
+    },
+    "tokenSecretUri": {
+      "value": "https://replace-existing-vault.vault.azure.net/secrets/factory-token"
+    },
+    "integrationSubnetId": {
+      "value": "/subscriptions/REPLACE/resourceGroups/REPLACE/providers/Microsoft.Network/virtualNetworks/REPLACE/subnets/appservice"
+    },
+    "allowedClientCidr": {
+      "value": "192.0.2.1/32"
+    }
+  }
+}

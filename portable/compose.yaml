@@ -1,0 +1,118 @@
+name: portable-agent-factory
+services:
+  maintenance:
+    profiles: ["maintenance"]
+    build: ./backend
+    user: "0:0"
+    entrypoint: ["python","-m","app.backup"]
+    network_mode: none
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - factory-data:/data
+      - factory-vectors:/vectors
+      - ${FACTORY_BACKUP_DIR:-./backups}:/backup
+  qdrant:
+    build: ./qdrant
+    networks: [storage]
+    cap_drop: [ALL]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - factory-vectors:/qdrant/storage
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+  api:
+    build: ./backend
+    networks: [default, storage]
+    cap_drop: [ALL]
+    environment:
+      FACTORY_DB: /data/factory.sqlite3
+      FACTORY_MODEL_CONCURRENCY: ${FACTORY_MODEL_CONCURRENCY:-1}
+      FACTORY_TOKEN: ${FACTORY_TOKEN:?Set FACTORY_TOKEN in local .env}
+      FACTORY_PROVIDER: ${FACTORY_PROVIDER:-mock}
+      MODEL_NAME: ${MODEL_NAME:-}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+      MODEL_PROFILES_JSON: ${MODEL_PROFILES_JSON:-[]}
+      MCP_TOOLS_JSON: ${MCP_TOOLS_JSON:-[]}
+      RAG_EMBEDDING_MODE: ${RAG_EMBEDDING_MODE:-lexical}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-}
+      RAG_EMBEDDING_BASE_URL: ${RAG_EMBEDDING_BASE_URL:-}
+      RAG_EMBEDDING_API_KEY: ${RAG_EMBEDDING_API_KEY:-}
+      SEARCH_PROVIDER: ${SEARCH_PROVIDER:-disabled}
+      SEARCH_MODEL: ${SEARCH_MODEL:-}
+      SEARCH_BASE_URL: ${SEARCH_BASE_URL:-}
+      SEARCH_API_KEY: ${SEARCH_API_KEY:-}
+      EMBEDDING_PROFILES_JSON: ${EMBEDDING_PROFILES_JSON:-[]}
+      EMBEDDING_PROFILE_KEYS_JSON: ${EMBEDDING_PROFILE_KEYS_JSON:-}
+      SEARCH_PROFILES_JSON: ${SEARCH_PROFILES_JSON:-[]}
+      SEARCH_PROFILE_KEYS_JSON: ${SEARCH_PROFILE_KEYS_JSON:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - qdrant
+    volumes:
+      - factory-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+  worker:
+    build: ./backend
+    networks: [default, storage]
+    cap_drop: [ALL]
+    command: ["python","-m","app.worker"]
+    environment:
+      FACTORY_DB: /data/factory.sqlite3
+      FACTORY_MODEL_CONCURRENCY: ${FACTORY_MODEL_CONCURRENCY:-1}
+      FACTORY_PROVIDER: ${FACTORY_PROVIDER:-mock}
+      MODEL_NAME: ${MODEL_NAME:-}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+      MODEL_PROFILES_JSON: ${MODEL_PROFILES_JSON:-[]}
+      MCP_TOOLS_JSON: ${MCP_TOOLS_JSON:-[]}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      MODEL_PROFILE_KEYS_JSON: ${MODEL_PROFILE_KEYS_JSON:-}
+      MCP_TOOL_KEYS_JSON: ${MCP_TOOL_KEYS_JSON:-}
+      RAG_EMBEDDING_MODE: ${RAG_EMBEDDING_MODE:-lexical}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-}
+      RAG_EMBEDDING_BASE_URL: ${RAG_EMBEDDING_BASE_URL:-}
+      RAG_EMBEDDING_API_KEY: ${RAG_EMBEDDING_API_KEY:-}
+      SEARCH_PROVIDER: ${SEARCH_PROVIDER:-disabled}
+      SEARCH_MODEL: ${SEARCH_MODEL:-}
+      SEARCH_BASE_URL: ${SEARCH_BASE_URL:-}
+      SEARCH_API_KEY: ${SEARCH_API_KEY:-}
+      EMBEDDING_PROFILES_JSON: ${EMBEDDING_PROFILES_JSON:-[]}
+      EMBEDDING_PROFILE_KEYS_JSON: ${EMBEDDING_PROFILE_KEYS_JSON:-}
+      SEARCH_PROFILES_JSON: ${SEARCH_PROFILES_JSON:-[]}
+      SEARCH_PROFILE_KEYS_JSON: ${SEARCH_PROFILE_KEYS_JSON:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - factory-data:/data
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+  web:
+    build: ./frontend
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${FACTORY_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  factory-data:
+  factory-vectors:
+
+networks:
+  storage:
+    internal: true

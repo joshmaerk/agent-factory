@@ -30,3 +30,6 @@ python -m unittest discover -s tests -v
 python factory.py validate examples/demo-report-agent
 ```
 Die Root-CI führt diese Offline-Prüfungen aus. Der wöchentliche Schedule enthält **keinen KI-Agentenaufruf**. Native SDK-, PAC-, Cloud- und Tenant-Tests sind nicht Bestandteil der lokalen Baseline. Keine Dataverse-Credentials in GitHub hinterlegen, bis eine separate sichere Pipeline genehmigt ist.
+
+## Portable / Self-hosted Edition
+Independent Python, React and Docker Compose implementation: [portable/README.md](portable/README.md) · [Roadmap](portable/docs/ROADMAP.md) · [Handover](portable/HANDOVER.md). The Power Platform edition remains unchanged.
